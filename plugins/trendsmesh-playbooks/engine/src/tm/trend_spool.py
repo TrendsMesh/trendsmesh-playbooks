@@ -22,6 +22,12 @@ and every `collect on` removes all stale ones, and the old one-per-workspace `.t
 (0.10.0 and earlier), which belongs to no session. `collect on|off` find the workspace from the run
 folder, so they work from inside it too.
 
+A session whose own folder is not in the run's workspace has no marker above its hook events' `cwd`, so nothing
+is saved (issue #150). `collect on` therefore also notes the workspace and the run in `<data>/collecting/<session>`
+(two lines), which the hook looks up with a plain file test, no Python: it then says, once, that the answers are not
+being saved (`<session>.said` beside it; `collect on` clears it). And `collect on` itself warns when the session's
+transcript shows that its folder is outside the workspace (`session_cwd`).
+
 While its session's marker names an unfinished run of a `COLLECTING` playbook, the hook
 (bootstrap/collect-mcp.sh, .ps1) hands each answer of that session that its matcher takes to
 `spool`. A TrendsMesh or Ad Library answer is saved with `trends.save_answer` and, for a search, a
@@ -68,6 +74,9 @@ LOCK = ".collect.lock"
 WINDOWS = os.name == "nt"
 FAILURES = Path(trends.RESEARCH) / "collect_failures.log"
 STALE_LOCK_S = 5.0
+NOTES = "collecting"                             # <data>/collecting/<session>: the workspace and run it collects for
+SAID = ".said"                                   # <session>.said: the hook has said its answers are not saved
+TAIL_BYTES = 2 * 1024 * 1024                     # how much of a transcript's end is read for the session's folder
 COLLECTING = (playbooks.TREND_RESEARCH, playbooks.CREATIVE_BRIEF, playbooks.ORGANIC_VIDEO, playbooks.REFRESH_AD,
               playbooks.CREATE_AD)
 
@@ -235,6 +244,7 @@ def active_run(workspace: Path, session: Any) -> RunFolder | None:
     s = state.load(run)
     if s.status == "done":
         marker.unlink(missing_ok=True)
+        _forget(workspace, session)
         return None
     return run if s.playbook in COLLECTING else None
 
@@ -279,6 +289,96 @@ def others(workspace: Path, session: str) -> list[dict]:
     return out
 
 
+# --- the session's folder is not the workspace (issue #150) ------------------------------------
+
+def _note(session: str) -> Path:
+    """Where the hook looks a collecting session up when no marker is above its folder; RuntimeError without a
+    data folder. Read by collect-mcp.sh and .ps1: the workspace on the first line (forward slashes), the run on the
+    second, LF."""
+    return paths.data_dir() / NOTES / session
+
+
+def _noted(note: Path) -> Path | None:
+    """The workspace a note names, else None (unreadable, or cut short)."""
+    try:
+        lines = note.read_text(encoding="utf-8").split("\n")
+    except (OSError, ValueError):
+        return None
+    return Path(lines[0]) if len(lines) == 3 and lines[0] else None
+
+
+def _drop(note: Path) -> None:
+    for path in (note, note.with_name(note.name + SAID)):
+        path.unlink(missing_ok=True)
+
+
+def _remember(workspace: Path, rel: str, session: str) -> None:
+    """Note that this session collects for `rel` in `workspace`, and drop the notes of sessions whose marker is
+    gone. Never a reason for `collect on` to fail: without the note the hook only cannot say anything."""
+    try:
+        note = _note(session)
+        note.parent.mkdir(parents=True, exist_ok=True)
+        for other in note.parent.iterdir():
+            if safe_session(other.name) and other.name != session:
+                at = _noted(other)
+                if at is None or not marker_path(at, other.name).is_file():
+                    _drop(other)
+        _drop(note)                                   # a new start: the hook may say it again
+        tmp = note.with_name(f".{note.name}.{os.getpid()}.tmp")
+        tmp.write_bytes(f"{Path(workspace).resolve().as_posix()}\n{rel}\n".encode("utf-8"))
+        _shared(lambda: os.replace(tmp, note))
+    except (OSError, RuntimeError):
+        pass
+
+
+def _forget(workspace: Path, session: str) -> None:
+    """Drop this session's note when it names this workspace (or nothing readable)."""
+    try:
+        note = _note(session)
+        at = _noted(note)
+        if at is None or at.resolve() == Path(workspace).resolve():
+            _drop(note)
+    except (OSError, RuntimeError):
+        pass
+
+
+def session_cwd(session: str) -> Path | None:
+    """The folder of a Claude Code session, the one its hooks get as `cwd`: the last `cwd` in its transcript
+    (`<config>/projects/*/<session>.jsonl`; a subagent's line does not count); None when it cannot be told."""
+    projects = Path(os.environ.get(CONFIG_ENV) or Path.home() / ".claude") / "projects"
+    try:
+        path = max(projects.glob(f"*/{session}.jsonl"), key=lambda p: p.stat().st_mtime, default=None)
+        if path is None:
+            return None
+        with open(path, "rb") as fh:
+            fh.seek(max(0, path.stat().st_size - TAIL_BYTES))
+            lines = fh.read().splitlines()
+    except (OSError, RuntimeError):
+        return None
+    for line in reversed(lines):
+        if b'"cwd"' not in line:
+            continue
+        try:
+            entry = json.loads(line)                  # the first one may be cut
+        except ValueError:
+            continue
+        cwd = entry.get("cwd") if isinstance(entry, dict) and not entry.get("isSidechain") else None
+        if isinstance(cwd, str) and cwd:
+            return Path(cwd)
+    return None
+
+
+def _outside(workspace: Path, session: str) -> Path | None:
+    """The session's folder when it is known and not in this workspace, else None."""
+    here = session_cwd(session)
+    try:
+        if here is None or Path(workspace).resolve() in (here.resolve(), *here.resolve().parents):
+            return None
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return here
+
+
 def collect_on(workspace: Path, run_path: Path, session: str) -> str:
     """Write this session's marker for this run (it replaces this session's own marker only), after
     removing stale ones; returns the run, workspace-relative."""
@@ -303,6 +403,7 @@ def collect_on(workspace: Path, run_path: Path, session: str) -> str:
     with _locked(folder / LOCK):                 # one collect on, off or run new at a time
         prune(workspace)
         _write_json(marker_path(workspace, session), {"run": rel, "since": _now(), "session": session})
+        _remember(workspace, rel, session)
     return rel
 
 
@@ -334,6 +435,7 @@ def turn_off(workspace: Path, session: str | None) -> bool:
         if marker is None or not marker.is_file():
             return False
         marker.unlink()
+        _forget(workspace, session)
         return True
 
 
@@ -801,13 +903,24 @@ def _collect(args: argparse.Namespace) -> int:
                     " Its page answers (03_wip/decisions, 03_wip/publish) are saved too, and Claude sees them whole."
                     if keeps else "")
             payload = {"status": "done", "collecting": True, "run": Path(rel).name}
+            warning = ""
+            away = _outside(workspace, session)
+            if away is not None:
+                warning = (f"The session's folder is {away}, not in the run's workspace ({workspace}). While it stays "
+                           "there, answers are not saved: the hook looks for the run from the session's folder. Before "
+                           f"the next call, run cd \"{workspace}\" in a command of its own, then check with pwd that the "
+                           "session stayed there; if it did not, tell the user to open Claude Code in that folder, or "
+                           "save each answer with tm trends ingest.")
+                payload["session_folder"] = str(away)
+                payload["warning"] = warning
             if theirs:
                 payload["other_sessions"] = [{"run": Path(o["run"]).name} for o in theirs]
             cli.emit(args, payload,
                      f"Collecting for {rel} in this Claude Code session: every TrendsMesh and Ad Library answer "
                      "of this session is saved to its 02_research folder, and searches, lists and video pages "
                      f"show Claude a short summary instead of the whole answer.{also} Answers of other sessions "
-                     f"are never saved to it.{_also_collecting(rel, theirs)} Turn it off with tm trends collect off.")
+                     f"are never saved to it.{_also_collecting(rel, theirs)} Turn it off with tm trends collect off."
+                     + (f" {warning}" if warning else ""))
             return 0
         name = run.path.resolve().name
         named = _marked(workspace, session)

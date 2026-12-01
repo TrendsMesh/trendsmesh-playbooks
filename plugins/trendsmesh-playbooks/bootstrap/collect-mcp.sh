@@ -18,6 +18,11 @@
 # leftmost match, not json-fields.awk, which takes half a second on a 400 KB search answer; a key
 # inside the answer's text is escaped (\"cwd\"), so only the event's own keys match.
 #
+# No marker above the cwd, but the session does collect in a workspace elsewhere (issue #150): `tm trends collect on`
+# noted that workspace and the run in <data>/collecting/<session_id>, two lines. The answers are then lost with nothing
+# said, so it says so, once (<session_id>.said; collect on clears it), while that workspace still holds the marker. A
+# session with no such note costs one file test and no process more.
+#
 # When tm itself fails (spool always exits 0, so the engine never ran), it prints one fixed line
 # telling Claude the answer was not saved, and adds a line to the run's 02_research/collect_failures.log.
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -33,10 +38,21 @@ cwd=$(printf '%s\n' "$event" | value cwd | tr '\\' '/')
 session=$(printf '%s\n' "$event" | value session_id)
 case $session in ''|*[!A-Za-z0-9_-]*) exit 0 ;; esac   # tm's own rule (trend_spool.safe_session)
 [ "${#session}" -le 128 ] || exit 0
+away() {  # the note elsewhere, said once
+  note="${CLAUDE_PLUGIN_DATA:-}/collecting/$session"
+  [ -n "${CLAUDE_PLUGIN_DATA:-}" ] && [ -f "$note" ] || return 0
+  ws= run=
+  { IFS= read -r ws && IFS= read -r run; } < "$note" 2>/dev/null || return 0
+  [ -n "$run" ] && [ -f "$ws/.trendsmesh/collect/$session.json" ] || return 0   # off again, or its run finished
+  (set -C; : > "$note.said") 2>/dev/null || return 0      # one of several calls at once says it
+  text="TrendsMesh answers are not being saved: collection is on for $run in $ws, but this session's folder is $cwd, outside that workspace, so the collector does not find the run. Run cd \"$ws\" in a command of its own, then check with pwd that the session stayed there; if it did not, tell the user to open Claude Code in that folder. Save what has come since collection was turned on with tm trends ingest --run \"$ws/$run\" --tool <tool name> --input <file with the tool's input> --file <file with the answer>."
+  text=$(printf '%s' "$text" | LC_ALL=C tr -d '\000-\037\177' | LC_ALL=C sed 's/\\/\\\\/g; s/"/\\"/g')
+  printf '{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "%s"}}\n' "$text"
+}
 dir=${cwd%/}
 while [ ! -f "$dir/.trendsmesh/collect/$session.json" ]; do
   up=${dir%/*}
-  if [ -z "$up" ] || [ "$up" = "$dir" ]; then exit 0; fi
+  if [ -z "$up" ] || [ "$up" = "$dir" ]; then away; exit 0; fi
   dir=$up
 done
 marker="$dir/.trendsmesh/collect/$session.json"

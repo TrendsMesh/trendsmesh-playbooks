@@ -22,6 +22,7 @@ try {
 # name never names one (tm's own rule, trend_spool.safe_session).
 if ($session -cnotmatch '^[A-Za-z0-9_-]{1,128}$') { exit 0 }
 $name = '.trendsmesh\collect\' + $session + '.json'
+$cwd = $dir.Replace('\', '/')
 $found = $false
 while ($dir) {
     if (Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf) { $found = $true; break }
@@ -29,7 +30,28 @@ while ($dir) {
     if ($up -eq $dir) { break }
     $dir = $up
 }
-if (-not $found -or -not $env:CLAUDE_PLUGIN_ROOT) { exit 0 }
+if (-not $found) {
+    # No marker above the cwd, but tm trends collect on noted a workspace elsewhere for this session (issue #150):
+    # say once that its answers are not saved (collect-mcp.sh's header says how).
+    try {
+        if (-not $env:CLAUDE_PLUGIN_DATA) { exit 0 }
+        $note = Join-Path (Join-Path $env:CLAUDE_PLUGIN_DATA 'collecting') $session
+        if (-not (Test-Path -LiteralPath $note -PathType Leaf)) { exit 0 }
+        $lines = [IO.File]::ReadAllText($note).Split("`n")
+        if ($lines.Count -ne 3 -or -not $lines[0] -or -not $lines[1]) { exit 0 }
+        $ws = $lines[0]
+        $run = $lines[1]
+        if (-not (Test-Path -LiteralPath (Join-Path $ws ".trendsmesh/collect/$session.json") -PathType Leaf)) { exit 0 }
+        ([IO.File]::Open("$note.said", [IO.FileMode]::CreateNew)).Dispose()   # one of several calls at once says it
+        $said = "TrendsMesh answers are not being saved: collection is on for $run in $ws, but this session's folder is $cwd, outside that workspace, so the collector does not find the run. Run cd `"$ws`" in a command of its own, then check with pwd that the session stayed there; if it did not, tell the user to open Claude Code in that folder. Save what has come since collection was turned on with tm trends ingest --run `"$ws/$run`" --tool <tool name> --input <file with the tool's input> --file <file with the answer>."
+        $said = ($said -replace '[\x00-\x1f\x7f]', '') -replace '([\\"])', '\$1'
+        # ASCII only: 5.1 writes in the console's code page, and Claude Code reads UTF-8.
+        $said = [regex]::Replace($said, '[^\x20-\x7e]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
+        '{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "' + $said + '"}}'
+    } catch { }
+    exit 0
+}
+if (-not $env:CLAUDE_PLUGIN_ROOT) { exit 0 }
 try { $marker = [IO.File]::ReadAllText((Join-Path $dir $name)) | ConvertFrom-Json } catch { $marker = $null }
 
 $env:TM_PLUGIN_ROOT = $env:CLAUDE_PLUGIN_ROOT

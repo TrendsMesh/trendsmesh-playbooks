@@ -542,6 +542,65 @@ printf '%s' "$out" | grep -q '"additionalContext": "This answer was not saved to
 grep -q "	get_trend_videos	the engine did not start (tm exited 1)$" "$RUNDIR/02_research/collect_failures.log" \
   || fail "no line in collect_failures.log: $(cat "$RUNDIR/02_research/collect_failures.log" 2>&1)"
 
+# The session's folder is not the run's workspace (issue #150): no marker above the event's cwd, but <data>/collecting/
+# <session> (written by tm trends collect on) names the workspace that holds it. The collector says so once, and never
+# starts tm; a session with no such note, and a note whose marker is gone, get nothing.
+cat > "$CLAUDE_PLUGIN_DATA/pixi/bin/pixi" <<'STUB'
+#!/bin/sh
+: > "$(dirname "$0")/../spool-args"
+STUB
+rm -f "$CLAUDE_PLUGIN_DATA/pixi/spool-args"
+NOTES="$CLAUDE_PLUGIN_DATA/collecting"; AWAY="$TMP/away \"żółw\""; [ -z "$WIN" ] || AWAY="$TMP/away żółw"
+mkdir -p "$NOTES"
+marker s
+note() { printf '%s\nruns/04-trend-research/2026-11-07_beauty\n' "$WS" > "$NOTES/$1"; }
+awaycwd=$(printf '%s' "$AWAY" | sed 's/"/\\"/g')
+note other-session
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero away from the workspace"
+[ -z "$out" ] || fail "the collector spoke for another session's run: $out"
+note s
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero away from the workspace"
+[ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] || fail "the collector printed more than one line: $out"
+if perl -MJSON::PP -e 1 2>/dev/null; then
+  printf '%s' "$out" | perl -MJSON::PP -0777 -ne '$h = JSON::PP->new->utf8->decode($_)->{hookSpecificOutput};
+    die unless $h->{hookEventName} eq "PostToolUse"; binmode STDOUT, ":utf8"; print $h->{additionalContext}' > "$TMP/said" \
+    || fail "the collector's note is not JSON: $out"
+  grep -qF "are not being saved" "$TMP/said" && grep -qF "$WS" "$TMP/said" && grep -qF "$AWAY" "$TMP/said" \
+    && grep -qF "tm trends ingest --run" "$TMP/said" && grep -qF "2026-11-07_beauty" "$TMP/said" \
+    || fail "the collector's note lacks the folders or what to do: $(cat "$TMP/said")"
+fi
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero the second time"
+[ -z "$out" ] || fail "the collector must say it once: $out"
+[ ! -e "$CLAUDE_PLUGIN_DATA/pixi/spool-args" ] || fail "the collector started tm away from the workspace"
+# Parallel calls say it once between them.
+rm -f "$NOTES/s.said"
+for i in 1 2 3 4; do event "$awaycwd" | sh -c "$cmd" > "$TMP/away-out-$i" 2>&1 & done
+wait
+[ "$(cat "$TMP"/away-out-* | grep -c 'not being saved')" = 1 ] && [ "$(cat "$TMP"/away-out-* | wc -l)" -eq 1 ] \
+  || fail "parallel calls must say it once: $(cat "$TMP"/away-out-*)"
+# Collection was turned off (the marker is gone), a note with no run, or no known data folder: nothing.
+rm -f "$NOTES/s.said"; rm -f "$WS/.trendsmesh/collect/s.json"
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1); [ -z "$out" ] || fail "a note whose marker is gone was said: $out"
+marker s; printf '%s' "$WS" > "$NOTES/s"
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1); [ -z "$out" ] || fail "a note cut short was said: $out"
+note s
+out=$(event "$awaycwd" | env -u CLAUDE_PLUGIN_DATA sh -c "$cmd" 2>&1); [ -z "$out" ] || fail "with no data folder nothing can be known: $out"
+[ ! -e "$NOTES/s.said" ] || fail "nothing was said, so nothing must be noted as said"
+# In the workspace the collector works as before, note or not.
+out=$(event "$WS" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero in its workspace"
+[ -e "$CLAUDE_PLUGIN_DATA/pixi/spool-args" ] || fail "the collector did not run in its workspace"
+# collect-mcp.ps1 says the same (pwsh here; test-bootstrap.ps1 on Windows).
+if [ -n "${PWSH:-}" ] && [ -z "$WIN" ]; then
+  pscmd="& ([scriptblock]::Create([IO.File]::ReadAllText('$HERE/collect-mcp.ps1'))); exit \$LASTEXITCODE"
+  psout=$(event "$awaycwd" | $PWSH -NoProfile -Command "$pscmd") || fail "collect-mcp.ps1 exited non-zero away from the workspace"
+  rm -f "$NOTES/s.said"
+  out=$(event "$awaycwd" | sh -c "$cmd")
+  [ "$(printf '%s' "$psout" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->ascii->encode(JSON::PP->new->utf8->decode($_))')" = \
+    "$(printf '%s' "$out" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->ascii->encode(JSON::PP->new->utf8->decode($_))')" ] \
+    || fail "collect-mcp.ps1 says '$psout', collect-mcp.sh '$out'"
+  psout=$(event "$awaycwd" | $PWSH -NoProfile -Command "$pscmd") && [ -z "$psout" ] || fail "collect-mcp.ps1 must say it once: $psout"
+fi
+
 # The PreToolUse pacer (pace-mcp.sh, issue #129), through the exact hooks.json command: the key guard stays the
 # first PreToolUse entry, the pacer is the second, on the TrendsMesh tools only. Each call books its moment in
 # <workspace>/.trendsmesh/pace.jsonl and waits until it fits every window; one that cannot fit within 65 s,

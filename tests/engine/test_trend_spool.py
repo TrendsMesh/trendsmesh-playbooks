@@ -664,6 +664,131 @@ def test_collect_on_off_and_answers_found_from_a_subfolder(ws, monkeypatch, caps
     assert json.loads(capsys.readouterr().out)["status"] == "none"
 
 
+# --- the session's folder is not the run's workspace (issue #150) ------------------------------
+
+def _pointer(tmp_path: Path, session: str = "s1") -> Path:
+    return tmp_path / "data" / "collecting" / session
+
+
+def test_collect_on_notes_the_workspace_where_the_hook_can_look_it_up(ws, tmp_path, capsys):
+    _on(ws, capsys)
+    # what collect-mcp.sh and .ps1 read: two lines, forward slashes, LF on every system
+    assert _pointer(tmp_path).read_bytes() == f"{ws.resolve().as_posix()}\n{RUN_REL}\n".encode("utf-8")
+
+
+def test_collect_on_lets_the_hook_say_it_again(ws, tmp_path, capsys):
+    _on(ws, capsys)
+    said = _pointer(tmp_path, "s1.said")
+    said.write_text("", encoding="utf-8")
+    _on(ws, capsys)
+    assert not said.exists()
+
+
+def test_collect_off_forgets_the_workspace(ws, tmp_path, capsys):
+    _on(ws, capsys)
+    _pointer(tmp_path, "s1.said").write_text("", encoding="utf-8")
+    assert main(["trends", "collect", "off", "--run", str(ws / RUN_REL), "--json"]) == 0
+    assert list((tmp_path / "data" / "collecting").iterdir()) == []
+
+
+def test_turning_collection_off_in_another_workspace_keeps_the_note(ws, tmp_path, capsys):
+    _on(ws, capsys)
+    other = tmp_path / "other ws"
+    trend_spool.marker_path(other, "s1").parent.mkdir(parents=True)
+    trend_spool.marker_path(other, "s1").write_text(json.dumps({"run": "runs/x"}), encoding="utf-8")
+    trend_spool.turn_off(other, "s1")
+    assert _pointer(tmp_path).is_file()
+
+
+def test_a_finished_runs_note_goes_with_its_marker(ws, tmp_path, capsys):
+    _on(ws, capsys)
+    run = RunFolder.open(ws / RUN_REL)
+    s = state.load(run)
+    s.status = "done"
+    state.save(run, s)
+    assert trend_spool.active_run(ws, "s1") is None
+    assert not _pointer(tmp_path).exists()
+
+
+def test_collect_on_drops_notes_whose_marker_is_gone(ws, tmp_path, capsys):
+    gone, kept = _pointer(tmp_path, "gone"), _pointer(tmp_path, "kept")
+    gone.parent.mkdir(parents=True)
+    other = tmp_path / "other ws"
+    trend_spool.marker_path(other, "kept").parent.mkdir(parents=True)
+    trend_spool.marker_path(other, "kept").write_text(json.dumps({"run": "runs/x"}), encoding="utf-8")
+    for note in (gone, kept):
+        note.write_text(f"{other.as_posix()}\nruns/x\n", encoding="utf-8")
+    _pointer(tmp_path, "gone.said").write_text("", encoding="utf-8")
+    _on(ws, capsys)
+    assert sorted(p.name for p in gone.parent.iterdir()) == ["kept", "s1"]
+
+
+@pytest.mark.parametrize("data", ["", "a file"])
+def test_collect_on_works_without_a_data_folder(ws, tmp_path, monkeypatch, capsys, data):
+    if data:
+        (tmp_path / "file").write_text("", encoding="utf-8")
+        monkeypatch.setenv("TM_PLUGIN_DATA", str(tmp_path / "file"))
+    else:
+        monkeypatch.delenv("TM_PLUGIN_DATA")
+        monkeypatch.setattr("tm.paths._from_file", lambda key: None)
+    _on(ws, capsys)
+    assert trend_spool.marker_path(ws, "s1").is_file()
+
+
+def _transcript(tmp_path: Path, monkeypatch, *cwds, session: str = "s1", project: str = "-p") -> Path:
+    """Claude Code's transcript of a session, one line a message; a dict is a line as it is."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    path = tmp_path / "claude" / "projects" / project / f"{session}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(c if isinstance(c, dict) else {"type": "user", "cwd": str(c)}) + "\n"
+                            for c in cwds), encoding="utf-8")
+    return path
+
+
+def _turn_on(ws: Path, capsys, *more: str) -> dict:
+    assert main(["trends", "collect", "on", "--run", str(ws / RUN_REL), "--json", *more]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("where", ["above", "beside"])
+def test_collect_on_warns_when_the_session_is_not_in_the_workspace(ws, tmp_path, monkeypatch, capsys, where):
+    folder = ws.parent if where == "above" else ws.parent / "ws2"
+    _transcript(tmp_path, monkeypatch, ws, folder, {"type": "mode"}, {"cwd": str(ws), "isSidechain": True})
+    out = _turn_on(ws, capsys)
+    assert out["collecting"] is True and out["session_folder"] == str(folder)
+    assert "are not saved" in out["warning"] and str(ws.resolve()) in out["warning"] and str(folder) in out["warning"]
+    assert "tm trends ingest" in out["warning"] and "cd" in out["warning"]
+    assert main(["trends", "collect", "on", "--run", str(ws / RUN_REL)]) == 0
+    assert out["warning"] in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("where", ["workspace", "run folder", "no transcript", "no cwd", "not JSON"])
+def test_collect_on_does_not_warn_otherwise(ws, tmp_path, monkeypatch, capsys, where):
+    if where == "workspace":
+        _transcript(tmp_path, monkeypatch, ws.parent, ws)
+    elif where == "run folder":
+        _transcript(tmp_path, monkeypatch, ws / RUN_REL / "02_research")
+    elif where == "no cwd":
+        _transcript(tmp_path, monkeypatch, {"type": "mode"})
+    elif where == "not JSON":
+        _transcript(tmp_path, monkeypatch).write_bytes(b'{"cwd": "/cut\n\xff\n[]\n')
+    else:
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    out = _turn_on(ws, capsys)
+    assert "warning" not in out and "session_folder" not in out
+
+
+def test_the_session_folder_is_the_collecting_sessions_own(ws, tmp_path, monkeypatch, capsys):
+    """Only the end of a long transcript is read, of the session that collects (--session)."""
+    _transcript(tmp_path, monkeypatch, ws)
+    path = _transcript(tmp_path, monkeypatch, ws.parent, session="s2", project="-q")
+    monkeypatch.setattr(trend_spool, "TAIL_BYTES", 400)
+    line = path.read_text(encoding="utf-8")
+    path.write_text(json.dumps({"cwd": str(ws), "text": "x" * 2000}) + "\n" + line, encoding="utf-8")
+    assert "warning" not in _turn_on(ws, capsys)
+    assert _turn_on(ws, capsys, "--session", "s2")["session_folder"] == str(ws.parent)
+
+
 def test_spool_never_fails_and_logs_why(ws, tmp_path, monkeypatch, capsys):
     _on(ws, capsys)
     bad = _event(ws, "get_trend_videos", {"trend_id": "../etc"}, {"data": []})

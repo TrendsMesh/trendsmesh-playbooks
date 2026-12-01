@@ -407,6 +407,38 @@ public static class StubPixi {
     $log = Get-Content -Raw (Join-Path $inside 'collect_failures.log')
     if ($log -notmatch "`tget_trend_videos`tthe engine did not start \(tm exited 1\)") { Fail "no line in collect_failures.log: $log" }
 
+    # The session's folder is not the run's workspace (issue #150): said once, tm never started, only while the note
+    # tm trends collect on wrote names a workspace that still holds the session's marker.
+    $stub = "@echo off`r`n> `"%~dp0args.txt`" echo %*`r`n"
+    [IO.File]::WriteAllText((Join-Path $stubRoot 'bin\tm.cmd'), $stub)
+    $notes = Join-Path $env:CLAUDE_PLUGIN_DATA 'collecting'
+    New-Item -ItemType Directory -Force -Path $notes | Out-Null
+    $away = Join-Path $tmp ('away ' + $turtle)
+    $event = CollectEvent $away
+    $evFile = Join-Path $tmp 'away event.json'
+    [IO.File]::WriteAllText($evFile, $event, (New-Object Text.UTF8Encoding $false))
+    function Away-Hook {   # the event's bytes as Claude Code sends them, UTF-8: through cmd's own redirection
+        Invoke-Native { & cmd.exe /d /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$hookFile`" < `"$evFile`"" }
+    }
+    $noteText = $ws.Replace('\', '/') + "`nruns/04-trend-research/2026-11-07_beauty`n"
+    [IO.File]::WriteAllText((Join-Path $notes 'other-session'), $noteText)
+    $out = Away-Hook
+    if ($script:rc -ne 0 -or $out) { Fail "the collector spoke for another session's run: $out" }
+    [IO.File]::WriteAllText((Join-Path $notes 's'), $noteText)
+    $out = Away-Hook
+    if ($script:rc -ne 0) { Fail "the collector exited $($script:rc) away from the workspace" }
+    if ($out -match '[^\x20-\x7e]') { Fail "the collector's note must be ASCII, whatever the console's code page: $out" }
+    $said = ($out | ConvertFrom-Json).hookSpecificOutput.additionalContext
+    if ($said -notmatch 'are not being saved' -or -not $said.Contains($ws.Replace('\', '/')) -or -not $said.Contains($turtle) -or
+        $said -notmatch 'tm trends ingest --run') { Fail "the collector's note lacks the folders or what to do: $out" }
+    $out = Away-Hook
+    if ($script:rc -ne 0 -or $out) { Fail "the collector must say it once: $out" }
+    Remove-Item (Join-Path $notes 's.said')
+    Remove-Item $mine
+    $out = Away-Hook
+    if ($script:rc -ne 0 -or $out) { Fail "a note whose marker is gone was said: $out" }
+    if (Test-Path (Join-Path $stubRoot 'bin\args.txt')) { Fail 'the collector started tm away from the workspace' }
+
     Write-Output 'bootstrap tests passed'
 } catch {
     [Console]::Error.WriteLine("ERROR: $_")
