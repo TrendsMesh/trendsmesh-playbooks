@@ -63,6 +63,12 @@ video or create-ad run the page tools' answers (never a Meta read), unchanged (b
   the old one-per-workspace `.trendsmesh/collect.json` of 0.10.0 and earlier, which belongs to no
   session and is never used.
 - `collect on` refuses a run of another playbook and a finished run.
+- **The session's folder must be in the run's workspace.** The hook looks for the run from the folder the
+  session is in (a `cd` inside one command may not move it), so a session one folder above, or in
+  another folder, has nothing saved. `collect on` answers with a `warning` (and `session_folder`) when
+  it can tell that the session is elsewhere: run `cd "<workspace>"` in a command of its own, check with
+  `pwd` that the session stayed there, then make the call. When it did not stay, tell the user to open
+  Claude Code in the workspace, or use the fallback below.
 
 ## What you see instead of the answer
 
@@ -125,6 +131,9 @@ content (the evidence videos at D1: `tm research evidence` gives the top five pe
   outside this session's tool-results folder, a link, too large, or not named for this tool): save
   that file whole with `tm trends ingest … --file <the file the notice names>`, with the input as
   above. The notice itself is never saved in place of the answer.
+- **The hook says TrendsMesh answers are not being saved** because the session's folder is outside the
+  run's workspace (said once, at the first such answer): move the session into the workspace as above,
+  and save every answer since `collect on` that is not in the run with `tm trends ingest`.
 - **The answer was not JSON** (the hook says "it is not JSON"): a tool's own plain-text message (a
   limit, an outage) is not saved and needs nothing; if it is a notice of a large answer, save the
   file it names as above.

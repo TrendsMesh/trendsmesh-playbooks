@@ -107,6 +107,9 @@ printf '#!/bin/sh\necho "Error: no such environment" >&2\nexit 1\n' > "$CLAUDE_P
 out=$(sh "$HERE/session-start.sh" 2>/dev/null)
 [ "$out" = "$LINE" ] || fail "any other failure of the due check stays silent: $out"
 
+# tm.cmd never puts its arguments on powershell's own command line (issue #151; test-bootstrap.ps1 runs it).
+! grep -i '^powershell' "$ROOT/bin/tm.cmd" | grep -qF '%*' || fail "tm.cmd must keep its arguments out of PowerShell's parsing"
+
 # tm.ps1 runs the same probe as bin/tm (below); pwsh runs it here with a stub pixi.exe.
 if [ -z "${PWSH:-}" ] && command -v pwsh >/dev/null 2>&1; then PWSH=pwsh; fi
 if [ -n "${PWSH:-}" ]; then
@@ -143,6 +146,31 @@ STUB
   [ "$rc" = 1 ] && ! grep -q probe "$PD/pixi/bin/calls" || fail "tm.ps1: tm said the block itself (86): exit 1, no probe ($rc)"
   rc=0; ps TM_STUB_RC=2 2> "$TMP/err" || rc=$?
   [ "$rc" = 2 ] && ! grep -q probe "$PD/pixi/bin/calls" || fail "tm.ps1: a warning (2) passes with no probe ($rc)"
+  # tm.cmd hands its arguments over in TM_CMD_ARGS, as it got them, and tm.ps1 puts them on the command line unchanged
+  # (issue #151: PowerShell's -File splits -c:v into -c and v). tm itself never sees TM_CMD_ARGS.
+  cat > "$PD/pixi/bin/pixi.exe" <<'STUB'
+#!/bin/sh
+for a in "$@"; do printf '[%s]\n' "$a"; done > "$(dirname "$0")/argv"
+printf '%s' "${TM_CMD_ARGS-unset}" > "$(dirname "$0")/leaked"
+exit "${TM_STUB_RC:-0}"
+STUB
+  argv() { sed -n '/^\[-m\]$/,$p' "$PD/pixi/bin/argv" | sed 1,2d; }   # after "-m tm"
+  ps TM_CMD_ARGS='tool ffmpeg --ext mp4 -- -map [v] -map "[0:a]" -c:v libx264 -c:a copy "two words" "" "100%" "a & b" "a^b" "{\"k\": \"v\"}" "x""y" żółw' \
+    || fail "tm.ps1 with TM_CMD_ARGS failed"
+  want=$(printf '[%s]\n' tool ffmpeg --ext mp4 -- -map '[v]' -map '[0:a]' -c:v libx264 -c:a copy 'two words' '' '100%' 'a & b' 'a^b' '{"k": "v"}' 'x"y' żółw)
+  [ "$(argv)" = "$want" ] || fail "tm.ps1 changed tm.cmd's arguments: $(argv)"
+  [ "$(cat "$PD/pixi/bin/leaked")" = unset ] || fail "tm must not inherit TM_CMD_ARGS: $(cat "$PD/pixi/bin/leaked")"
+  grep -qxF "[$PV/Scripts/python.exe]" "$PD/pixi/bin/argv" || fail "tm.ps1 must run the base venv's python: $(cat "$PD/pixi/bin/argv")"
+  # Run by itself (no tm.cmd, no TM_CMD_ARGS) it passes its own arguments on; a path with a space ends in a backslash.
+  env -u TM_CMD_ARGS TM_PLUGIN_ROOT="$ROOT" TM_PLUGIN_DATA="$PD" $PWSH -NoProfile -File "$HERE/tm.ps1" run 'two words' '' 'a"b' 'C:\my dir\' \
+    || fail "tm.ps1 with its own arguments failed"
+  [ "$(argv)" = "$(printf '[%s]\n' run 'two words' '' 'a"b' 'C:\my dir\')" ] || fail "tm.ps1 changed its own arguments: $(argv)"
+  rc=0; ps TM_CMD_ARGS=doctor TM_STUB_RC=2 || rc=$?
+  [ "$rc" = 2 ] || fail "tm.ps1 must pass tm's exit code on ($rc)"
+  chmod -x "$PD/pixi/bin/pixi.exe"
+  rc=0; ps 2> "$TMP/err" || rc=$?
+  [ "$rc" = 1 ] && grep -qF 'tm: pixi did not start: ' "$TMP/err" || fail "a pixi that does not start must fail and say why ($rc): $(cat "$TMP/err")"
+  chmod +x "$PD/pixi/bin/pixi.exe"
 fi
 
 fi  # not Windows
@@ -513,6 +541,65 @@ printf '%s' "$out" | grep -q '"additionalContext": "This answer was not saved to
 [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] || fail "the collector printed more than one line: $out"
 grep -q "	get_trend_videos	the engine did not start (tm exited 1)$" "$RUNDIR/02_research/collect_failures.log" \
   || fail "no line in collect_failures.log: $(cat "$RUNDIR/02_research/collect_failures.log" 2>&1)"
+
+# The session's folder is not the run's workspace (issue #150): no marker above the event's cwd, but <data>/collecting/
+# <session> (written by tm trends collect on) names the workspace that holds it. The collector says so once, and never
+# starts tm; a session with no such note, and a note whose marker is gone, get nothing.
+cat > "$CLAUDE_PLUGIN_DATA/pixi/bin/pixi" <<'STUB'
+#!/bin/sh
+: > "$(dirname "$0")/../spool-args"
+STUB
+rm -f "$CLAUDE_PLUGIN_DATA/pixi/spool-args"
+NOTES="$CLAUDE_PLUGIN_DATA/collecting"; AWAY="$TMP/away \"żółw\""; [ -z "$WIN" ] || AWAY="$TMP/away żółw"
+mkdir -p "$NOTES"
+marker s
+note() { printf '%s\nruns/04-trend-research/2026-11-07_beauty\n' "$WS" > "$NOTES/$1"; }
+awaycwd=$(printf '%s' "$AWAY" | sed 's/"/\\"/g')
+note other-session
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero away from the workspace"
+[ -z "$out" ] || fail "the collector spoke for another session's run: $out"
+note s
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero away from the workspace"
+[ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] || fail "the collector printed more than one line: $out"
+if perl -MJSON::PP -e 1 2>/dev/null; then
+  printf '%s' "$out" | perl -MJSON::PP -0777 -ne '$h = JSON::PP->new->utf8->decode($_)->{hookSpecificOutput};
+    die unless $h->{hookEventName} eq "PostToolUse"; binmode STDOUT, ":utf8"; print $h->{additionalContext}' > "$TMP/said" \
+    || fail "the collector's note is not JSON: $out"
+  grep -qF "are not being saved" "$TMP/said" && grep -qF "$WS" "$TMP/said" && grep -qF "$AWAY" "$TMP/said" \
+    && grep -qF "tm trends ingest --run" "$TMP/said" && grep -qF "2026-11-07_beauty" "$TMP/said" \
+    || fail "the collector's note lacks the folders or what to do: $(cat "$TMP/said")"
+fi
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero the second time"
+[ -z "$out" ] || fail "the collector must say it once: $out"
+[ ! -e "$CLAUDE_PLUGIN_DATA/pixi/spool-args" ] || fail "the collector started tm away from the workspace"
+# Parallel calls say it once between them.
+rm -f "$NOTES/s.said"
+for i in 1 2 3 4; do event "$awaycwd" | sh -c "$cmd" > "$TMP/away-out-$i" 2>&1 & done
+wait
+[ "$(cat "$TMP"/away-out-* | grep -c 'not being saved')" = 1 ] && [ "$(cat "$TMP"/away-out-* | wc -l)" -eq 1 ] \
+  || fail "parallel calls must say it once: $(cat "$TMP"/away-out-*)"
+# Collection was turned off (the marker is gone), a note with no run, or no known data folder: nothing.
+rm -f "$NOTES/s.said"; rm -f "$WS/.trendsmesh/collect/s.json"
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1); [ -z "$out" ] || fail "a note whose marker is gone was said: $out"
+marker s; printf '%s' "$WS" > "$NOTES/s"
+out=$(event "$awaycwd" | sh -c "$cmd" 2>&1); [ -z "$out" ] || fail "a note cut short was said: $out"
+note s
+out=$(event "$awaycwd" | env -u CLAUDE_PLUGIN_DATA sh -c "$cmd" 2>&1); [ -z "$out" ] || fail "with no data folder nothing can be known: $out"
+[ ! -e "$NOTES/s.said" ] || fail "nothing was said, so nothing must be noted as said"
+# In the workspace the collector works as before, note or not.
+out=$(event "$WS" | sh -c "$cmd" 2>&1) || fail "the collector exited non-zero in its workspace"
+[ -e "$CLAUDE_PLUGIN_DATA/pixi/spool-args" ] || fail "the collector did not run in its workspace"
+# collect-mcp.ps1 says the same (pwsh here; test-bootstrap.ps1 on Windows).
+if [ -n "${PWSH:-}" ] && [ -z "$WIN" ]; then
+  pscmd="& ([scriptblock]::Create([IO.File]::ReadAllText('$HERE/collect-mcp.ps1'))); exit \$LASTEXITCODE"
+  psout=$(event "$awaycwd" | $PWSH -NoProfile -Command "$pscmd") || fail "collect-mcp.ps1 exited non-zero away from the workspace"
+  rm -f "$NOTES/s.said"
+  out=$(event "$awaycwd" | sh -c "$cmd")
+  [ "$(printf '%s' "$psout" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->ascii->encode(JSON::PP->new->utf8->decode($_))')" = \
+    "$(printf '%s' "$out" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->ascii->encode(JSON::PP->new->utf8->decode($_))')" ] \
+    || fail "collect-mcp.ps1 says '$psout', collect-mcp.sh '$out'"
+  psout=$(event "$awaycwd" | $PWSH -NoProfile -Command "$pscmd") && [ -z "$psout" ] || fail "collect-mcp.ps1 must say it once: $psout"
+fi
 
 # The PreToolUse pacer (pace-mcp.sh, issue #129), through the exact hooks.json command: the key guard stays the
 # first PreToolUse entry, the pacer is the second, on the TrendsMesh tools only. Each call books its moment in

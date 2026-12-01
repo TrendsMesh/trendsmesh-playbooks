@@ -273,6 +273,65 @@ try { throw 'no network' } catch { Write-Host "Error: 'https://github.com/x.zip'
         Fail "tm.cmd without pixi must try again and say why: $out"
     }
     Remove-Item Env:TM_PLUGIN_ROOT, Env:TM_PLUGIN_DATA
+    # tm.cmd hands every argument over unchanged (issue #151: powershell -File splits -c:v into -c and v). pixi.exe is
+    # a stub that writes its arguments down, one [argument] a line, and exits with TM_STUB_RC (the probe: 0).
+    $ad = Join-Path $tmp 'args data'
+    $null = Fake-Python $ad
+    New-Item -ItemType Directory -Force -Path (Join-Path $ad 'pixi\bin') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $ad 'pixi\base-installed'), "$root`n")
+    Add-Type -OutputType ConsoleApplication -OutputAssembly (Join-Path $ad 'pixi\bin\pixi.exe') -TypeDefinition @'
+using System;
+using System.IO;
+public static class StubPixi {
+    public static int Main(string[] args) {
+        if (Array.IndexOf(args, "import ssl,_hashlib,_queue") >= 0) return 0;
+        string[] lines = new string[args.Length];
+        for (int i = 0; i < args.Length; i++) lines[i] = "[" + args[i] + "]";
+        File.WriteAllLines(Environment.GetEnvironmentVariable("TM_STUB_OUT"), lines);
+        if (Environment.GetEnvironmentVariable("TM_CMD_ARGS") != null) return 99;
+        return int.Parse(Environment.GetEnvironmentVariable("TM_STUB_RC") ?? "0");
+    }
+}
+'@
+    $tm = Join-Path $root 'bin\tm.cmd'
+    $env:TM_PLUGIN_ROOT = $root
+    $env:TM_PLUGIN_DATA = $ad
+    $env:TM_STUB_OUT = Join-Path $tmp 'stub argv.txt'
+    function Assert-Argv([string]$What, [string[]]$Want) {
+        if ($script:rc -ne 0) { Fail "${What}: tm.cmd exited $($script:rc)" }
+        $got = @([IO.File]::ReadAllLines($env:TM_STUB_OUT))
+        $at = [Array]::IndexOf($got, '[-m]')
+        $got = @($got | Select-Object -Skip ($at + 2))
+        $wanted = @($Want | ForEach-Object { "[$_]" })
+        if (($got -join "`n") -cne ($wanted -join "`n")) { Fail "${What}: tm got $($got -join ' '), not $($wanted -join ' ')" }
+        Remove-Item -LiteralPath $env:TM_STUB_OUT
+    }
+    # From PowerShell, as the playbooks call it (the issue's own command).
+    $null = Invoke-Native { & $tm tool ffmpeg --run R --stage 03_wip --name t --ext mp4 --json -- -i 00_raw/in.mp4 -t 1 -map '[v]' -c:v libx264 -c:a copy }
+    Assert-Argv 'the ffmpeg call from PowerShell' @('tool', 'ffmpeg', '--run', 'R', '--stage', '03_wip', '--name', 't', '--ext', 'mp4',
+        '--json', '--', '-i', '00_raw/in.mp4', '-t', '1', '-map', '[v]', '-c:v', 'libx264', '-c:a', 'copy')
+    $turtle = -join [char[]](0x17C, 0xF3, 0x142, 0x77)   # a Polish word: this file stays ASCII
+    $null = Invoke-Native { & $tm run 'two words' 'a & b' '100% of it' '[v] [a]' "$turtle $turtle" --x=1 }
+    Assert-Argv 'words, signs and Polish from PowerShell' @('run', 'two words', 'a & b', '100% of it', '[v] [a]', "$turtle $turtle", '--x=1')
+    # From cmd: a script of its own, where a lone percent sign is written twice. No call: it would double each caret.
+    $caller = Join-Path $tmp 'caller.cmd'
+    [IO.File]::WriteAllText($caller, "@echo off`r`n`"$tm`" tool ffmpeg -- -c:v libx264 -c:a copy -map [v] `"`" `"two words`" `"100%%`" " +
+        "`"a & b`" `"a^b`" `"a | b`" `"<z>`" `"hi!`" `"{\`"k\`": \`"v\`"}`" a=b,c;d`r`n")
+    $null = Invoke-Native { & $caller }
+    Assert-Argv 'the call from cmd' @('tool', 'ffmpeg', '--', '-c:v', 'libx264', '-c:a', 'copy', '-map', '[v]', '', 'two words', '100%',
+        'a & b', 'a^b', 'a | b', '<z>', 'hi!', '{"k": "v"}', 'a=b,c;d')
+    # No arguments at all, with a TM_CMD_ARGS left over from somewhere: it is not used.
+    $env:TM_CMD_ARGS = 'left over'
+    $null = Invoke-Native { & $tm }
+    Remove-Item Env:TM_CMD_ARGS
+    Assert-Argv 'no arguments' @()
+    # tm's exit code passes: a warning (2), and a failure (7) the probe finds no block for.
+    foreach ($n in 2, 7) {
+        $env:TM_STUB_RC = "$n"
+        $null = Invoke-Native { & $tm doctor --json }
+        if ($script:rc -ne $n) { Fail "tm.cmd must pass exit code $n on, got $($script:rc)" }
+    }
+    Remove-Item Env:TM_PLUGIN_ROOT, Env:TM_PLUGIN_DATA, Env:TM_STUB_OUT, Env:TM_STUB_RC
     $env:CLAUDE_PLUGIN_DATA = $data
 
     # A data path with a double quote is not valid on Windows, so the sh test's quote case does not apply.
@@ -347,6 +406,38 @@ try { throw 'no network' } catch { Write-Host "Error: 'https://github.com/x.zip'
     if ($said -notlike 'This answer was not saved to the run (*tm trends ingest*') { Fail "the collector did not say the answer was not saved: $out" }
     $log = Get-Content -Raw (Join-Path $inside 'collect_failures.log')
     if ($log -notmatch "`tget_trend_videos`tthe engine did not start \(tm exited 1\)") { Fail "no line in collect_failures.log: $log" }
+
+    # The session's folder is not the run's workspace (issue #150): said once, tm never started, only while the note
+    # tm trends collect on wrote names a workspace that still holds the session's marker.
+    $stub = "@echo off`r`n> `"%~dp0args.txt`" echo %*`r`n"
+    [IO.File]::WriteAllText((Join-Path $stubRoot 'bin\tm.cmd'), $stub)
+    $notes = Join-Path $env:CLAUDE_PLUGIN_DATA 'collecting'
+    New-Item -ItemType Directory -Force -Path $notes | Out-Null
+    $away = Join-Path $tmp ('away ' + $turtle)
+    $event = CollectEvent $away
+    $evFile = Join-Path $tmp 'away event.json'
+    [IO.File]::WriteAllText($evFile, $event, (New-Object Text.UTF8Encoding $false))
+    function Away-Hook {   # the event's bytes as Claude Code sends them, UTF-8: through cmd's own redirection
+        Invoke-Native { & cmd.exe /d /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$hookFile`" < `"$evFile`"" }
+    }
+    $noteText = $ws.Replace('\', '/') + "`nruns/04-trend-research/2026-11-07_beauty`n"
+    [IO.File]::WriteAllText((Join-Path $notes 'other-session'), $noteText)
+    $out = Away-Hook
+    if ($script:rc -ne 0 -or $out) { Fail "the collector spoke for another session's run: $out" }
+    [IO.File]::WriteAllText((Join-Path $notes 's'), $noteText)
+    $out = Away-Hook
+    if ($script:rc -ne 0) { Fail "the collector exited $($script:rc) away from the workspace" }
+    if ($out -match '[^\x20-\x7e]') { Fail "the collector's note must be ASCII, whatever the console's code page: $out" }
+    $said = ($out | ConvertFrom-Json).hookSpecificOutput.additionalContext
+    if ($said -notmatch 'are not being saved' -or -not $said.Contains($ws.Replace('\', '/')) -or -not $said.Contains($turtle) -or
+        $said -notmatch 'tm trends ingest --run') { Fail "the collector's note lacks the folders or what to do: $out" }
+    $out = Away-Hook
+    if ($script:rc -ne 0 -or $out) { Fail "the collector must say it once: $out" }
+    Remove-Item (Join-Path $notes 's.said')
+    Remove-Item $mine
+    $out = Away-Hook
+    if ($script:rc -ne 0 -or $out) { Fail "a note whose marker is gone was said: $out" }
+    if (Test-Path (Join-Path $stubRoot 'bin\args.txt')) { Fail 'the collector started tm away from the workspace' }
 
     Write-Output 'bootstrap tests passed'
 } catch {

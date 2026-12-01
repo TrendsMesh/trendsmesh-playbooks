@@ -237,6 +237,20 @@ def _claude_code_session(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_collecting_note(monkeypatch):
+    """`tm trends collect on` notes the workspace in the plugin's data folder (issue #150): only in one the test
+    set (TM_PLUGIN_DATA), never in the machine's own."""
+    from tm import trend_spool
+    real, own = trend_spool._note, os.environ.get("TM_PLUGIN_DATA")
+
+    def note(session):
+        if os.environ.get("TM_PLUGIN_DATA") == own:
+            raise RuntimeError("no data folder in this test")
+        return real(session)
+    monkeypatch.setattr(trend_spool, "_note", note)
+
+
+@pytest.fixture(autouse=True)
 def _i18n_cache(tmp_path_factory, monkeypatch):
     """Kept translations (tm i18n import) go to a fresh folder per test, never the machine's plugin data folder."""
     from tm import i18n
