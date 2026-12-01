@@ -538,7 +538,7 @@ def summary(tool: str, tool_input: dict, answer: dict, saved_to: str, run: RunFo
         if out["oldest_updated_at"] is None and cards:
             out["no_dates"] = True
         since = research_digest.list_since(run) if run is not None else None
-        out["read_next_page"], note = research_digest.page_on(cards, page, out["has_more"], since)
+        out["read_next_page"], note = research_digest.page_on(cards, page, out["has_more"], since, tool_input)
         if note:
             out["note"] = note
     return out

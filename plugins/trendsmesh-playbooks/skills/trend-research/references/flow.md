@@ -209,12 +209,15 @@ TR1. The engine counts; you choose the phrases.
    `growth.lag_days`, 2 days: the fetch plan's `since`, from A2's `00_raw/prev_snapshot.json`): a
    card is dated by its `updated_at`, else its `proof.last_seen_at` (`oldest_updated_at` is the
    oldest of them). It stops once a page's oldest `updated_at` is on or before that date, or every
-   card on the page was last seen before it, or nothing follows. **When the cards carry no date at
-   all** (`no_dates: true`), it stops after **5 pages** (250 cards), never more: the fetch plan then
-   reuses nothing, fetches every trend again, and its `note` says so. Tell the user that note in
-   one plain line ("TrendsMesh's list gave no update dates, so this week fetches every trend
-   again"). Without a list that reaches back, for another reason, the plan's `note` says what is
-   missing (list more pages while `read_next_page` is true).
+   card on the page was last seen before it, or nothing follows. **When the cards carry no update date**
+   (no `updated_at` on any card of the page; a few may have a last-seen date), it stops after **5
+   pages** (250 cards), never more: the fetch plan then reuses nothing, fetches every trend again,
+   and its `note` says so. Tell the user that note in one plain line ("TrendsMesh's list gave no
+   update dates, so this week fetches every trend again"). A list asked with anything else than
+   `sort`, `trend_type`, `limit` and `page` (an `as_of`, a `q` ...) never counts: the summary says
+   `read_next_page: false` with a `note` to list again without it. The fetch plan's `note` gives
+   the same advice as the summaries: the page to read next, the list to ask again, or every trend
+   fetched again.
 7. `tm done B1 --run R` once `to_search` is empty.
 
 <a id="b2"></a>
