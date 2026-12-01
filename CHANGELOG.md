@@ -7,6 +7,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **On Windows, a video step no longer stops now and then on "Expecting ',' delimiter".** ffprobe, which reads a
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.
+- **The trend report's tables can be saved as CSV files.** The report asked for the right to save files but had no
+  button to do it. Now the picks, all the trends (with their stage), the searches, the backtest, the trends cooling
+  down and the Ad Library checks each have a "Download CSV" button under them, with whole numbers.
 - **In a weekly trend report, the list and the fetch plan give the same advice.** When TrendsMesh's list of updated
   trends carried no update dates, the list said to stop while the fetch plan said to list more pages. Both now
   decide it the same way: which page to read next, which list to ask again without a filter, or that every trend is

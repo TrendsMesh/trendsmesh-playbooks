@@ -456,6 +456,18 @@ report:
   col_new_video: New video (d ago)
   col_note: Note
   col_raw: "Raw: new / before"
+  # the CSV downloads (issue #158): each file's name and what its button downloads, then the columns no table has
+  csv_trends: "All trends: {category}"
+  csv_picks: "Picks: {category}"
+  csv_searches: "Searches: {category}"
+  csv_backtest: "Backtest: {category}"
+  csv_cooling: "Cooling down: {category}"
+  csv_paid: "Ad Library checks: {category}"
+  csv_new_recent: "New creators, last {window} days"
+  csv_new_base: "New creators, the {baseline} days before"
+  csv_fit: Fit score
+  csv_valid: Valid until
+  csv_advertisers: Advertisers
   # moved by review, the category map, the backtest, the limits
   moved_heading: Moved by review
   moved_note: The numbers put these in one stage; reading the evidence moved them.

@@ -62,8 +62,8 @@ def bold(text: object) -> str:
 
 
 def _script_json(value: object) -> str:
-    """JSON safe inside <script>: `</` and `<!--` cannot end or change it."""
-    return (json.dumps(value, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
+    """JSON safe inside <script>: no `<` is left in it, so no text of the run's data can end or change it."""
+    return (json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
             .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
@@ -86,12 +86,13 @@ _SHOWN = ("sticker", "kind", "sub")    # how a row is shown (a highlighted tile,
 class Datasets:
     """Every number on the page lives in a dataset with its source (a run-relative file, or run.json)."""
 
-    def __init__(self) -> None:
+    def __init__(self, prefix: str = "d") -> None:
         self.items: dict[str, dict] = {}
+        self._prefix = prefix              # the ids' prefix: a report's datasets join a page's own (issue #158)
 
     def add(self, title: str, source: str, columns: list[tuple[str, str, str]], rows: list[dict]) -> str:
         """A new dataset; `columns` are `(key, label, kind)` with kind `text`, `num`, `pct` or `link`. Its id."""
-        did = f"d{len(self.items) + 1}"
+        did = f"{self._prefix}{len(self.items) + 1}"
         self.items[did] = {"id": did, "title": title, "source": source,
                            "columns": [{"key": k, "label": lab, "kind": kind} for k, lab, kind in columns],
                            "rows": [{**{c[0]: r.get(c[0]) for c in columns},
@@ -104,10 +105,15 @@ class Datasets:
 
 # --- blocks -------------------------------------------------------------------------------------
 
+def csv_line(did: str, words: str, label: str = "") -> str:
+    """The CSV download of the dataset `did`: its button (`words`), after what it holds (`label`)."""
+    return (f'<div class="src"><span>{E(label)}</span>'
+            f'<button class="csv" type="button" data-set="{E(did)}">{E(words)}</button></div>')
+
+
 def _source_line(ds: dict, lang: str) -> str:
     """The table's CSV download; its source is in the stage's Technical details (issue #132, `_tech`)."""
-    return (f'<div class="src"><span></span>'
-            f'<button class="csv" type="button" data-set="{E(ds["id"])}">{E(t("data.download_csv", lang))}</button></div>')
+    return csv_line(ds["id"], t("data.download_csv", lang))
 
 
 def _cell(value: object, kind: str, lang: str) -> str:

@@ -33,6 +33,7 @@ from the reference tool, nothing else:
   fallbacks are used. The theme, the page's script, research_report.css and the views' script are fixed parts,
   written beside the page in `assets/static/` (issue #129, tm.run_page.static), so index.html holds only this
   run's report;
+- every table and the picks are datasets of the page, each with its CSV button (issue #158);
 - links to videos are http(s) only (else no link), every text is escaped, and the thumbnails stop
   at the Artifact tool's file limit (`page.MAX_FILES`, less index.html, report.json and the 4 fixed parts): the
   ones left out count as missing.
@@ -288,9 +289,62 @@ class _Page:
         self.sample, self.trends, self.paid, self.paid_checked = sample, trends_by_id, paid, paid_checked
         self.hooks_not_read = hooks_not_read     # issue #8: only the shortlisted hooks' videos were read
         self.thumbs_missing = 0
+        from tm.run_page import template   # here, not at the top: see _on_the_run_page
+        self._template = template
+        self.ds = template.Datasets("report-")   # issue #158: the report's tables, each with its CSV button
         # index.html, report.json and the 4 fixed parts (the theme, the page's script, the report's stylesheet and
         # script): never over the Artifact tool's limit
         self.files_left = page.MAX_FILES - 2 - 4
+
+    # the CSV downloads (issue #158) ----------------------------------------------------------
+
+    def csv(self, title: str, columns: list[tuple[str, str, str]], rows: list[dict]) -> str:
+        """A table's rows as a dataset of the page, and its CSV button; nothing for a table with no rows. The rows are
+        the page's words and whole numbers (never "160k"); `title` is a key, filled with the category."""
+        if not rows:
+            return ""
+        label = self.tr(title, category=self.category)
+        did = self.ds.add(label, (self.out / "report.json").relative_to(self.run.path).as_posix(), columns, rows)
+        return self._template.csv_line(did, self.tr("run_page.data.download_csv"), label)
+
+    def _csv_trend(self, t: dict) -> dict:
+        g, rel, tr = t["growth"], t.get("relative") or {}, self.tr
+        return {"stage": _label(t["bucket"], tr), "trend": t["name"], "type": shown(kind(t), KIND_KEY, tr),
+                "group": t.get("group") or "", "momentum": shown(rel.get("band") or "", BAND_KEY, tr),
+                "typical": rel.get("velocity_index"), "spread": spread(g, tr)[0], "reach": g.get("views_total"),
+                "new_video": g.get("last_seen_days"),
+                "confidence": shown(t.get("confidence") or "", CONFIDENCE_KEY, tr)}
+
+    def _csv_columns(self) -> list[tuple[str, str, str]]:
+        tr = self.tr
+        return [("stage", tr("report.col_stage"), "text"), ("trend", tr("report.col_trend"), "text"),
+                ("type", tr("report.col_type"), "text"), ("group", tr("report.col_group"), "text"),
+                ("momentum", tr("report.col_momentum"), "text"), ("typical", tr("report.col_typical"), "num"),
+                ("spread", tr("report.spread"), "text"), ("reach", tr("report.col_reach"), "num"),
+                ("new_video", tr("report.col_new_video"), "num"), ("confidence", tr("report.confidence"), "text")]
+
+    def csv_trends(self, buckets: dict, moved: dict, others: dict, params: dict) -> str:
+        """Every trend of the report, all four stages (`report.json`'s buckets: the act-now ones not recommended are
+        in it too, with why)."""
+        tr = self.tr
+        columns = [*self._csv_columns(), ("note", tr("report.col_note"), "text"),
+                   ("new_recent", tr("report.csv_new_recent", window=params["window"]), "num"),
+                   ("new_base", tr("report.csv_new_base", baseline=params["baseline"]), "num")]
+        rows = [{**self._csv_trend(t), "note": t.get("seasonal_over") or moved.get(t["id"]) or others.get(t["id"]) or "",
+                 "new_recent": t["growth"].get("new_recent", 0), "new_base": t["growth"].get("new_base", 0)}
+                for b in LABEL for t in buckets[b]]
+        return self.csv("report.csv_trends", columns, rows)
+
+    def csv_picks(self, picked: list[dict], valid_until: str, totals: dict) -> str:
+        tr = self.tr
+        words = [("what", "report.card_what"), ("how", "report.card_how"), ("risk", "report.card_risk")]
+        columns = [*self._csv_columns(), ("fit", tr("report.csv_fit"), "num"),
+                   ("ads", tr("report.glance_ad_library", market=self.market), "text"),
+                   *((k, tr(key).rstrip("."), "text") for k, key in words), ("valid", tr("report.csv_valid"), "text")]
+        rows = [{**self._csv_trend(self.trends[p["id"]]), "fit": totals.get(p["id"]),
+                 "ads": (self.paid.get(p["id"]) or {}).get("verdict", tr("report.not_checked")),
+                 **{k: p.get(k) or "" for k, _ in words}, "valid": valid_until} for p in picked]
+        return self.csv("report.csv_picks", columns, rows)
 
     # thumbnails ------------------------------------------------------------------------------
 
@@ -572,11 +626,15 @@ class _Page:
             return _label(bucket, tr) if bucket else "—"
 
         def rows(items, why):
-            return "".join(
-                f"<tr><td>{E(x.get('name') or trends_[x['id']]['name'])}</td><td>{E(then_stage(x))} → "
-                f"{E(_label((trends_.get(x['id']) or {}).get('bucket') or x.get('to') or '', tr))}</td>"
-                f"<td class='note'>{E(why(x))}</td></tr>" for x in items)
-        cool = rows(cooled, lambda x: seasonal(x) or "") + rows(slowing, lambda x: tr("report.fewer_new_creators"))
+            return [{"trend": x.get("name") or trends_[x["id"]]["name"], "stage": f"{then_stage(x)} → "
+                     + _label((trends_.get(x["id"]) or {}).get("bucket") or x.get("to") or "", tr), "why": why(x)}
+                    for x in items]
+        cooling = rows(cooled, lambda x: seasonal(x) or "") + rows(slowing, lambda x: tr("report.fewer_new_creators"))
+        cool = "".join(f"<tr><td>{E(r['trend'])}</td><td>{E(r['stage'])}</td><td class='note'>{E(r['why'])}</td></tr>"
+                       for r in cooling)
+        cool_csv = self.csv("report.csv_cooling", [("trend", tr("report.col_trend"), "text"),
+                                                   ("stage", tr("report.col_stage"), "text"),
+                                                   ("why", tr("report.col_why"), "text")], cooling)
         plug = dg.get("plugin") or {}
         ended_checked = plug.get("ended_checked", True)
         ended = "".join(f"<li>{E(x['name'])}</li>" for x in dg["ended"])
@@ -629,7 +687,7 @@ class _Page:
                 f"<div class='cards small'>{calls_html or none}</div></section>"
                 f"<section style='--c:var(--late)'><div class='sec-head'><h2>{tr('report.cooling_heading')}</h2></div>"
                 f"<div class='tw'><table><tr><th>{tr('report.col_trend')}</th><th>{tr('report.col_stage')}</th>"
-                f"<th>{tr('report.col_why')}</th></tr>{cool}</table></div></section>"
+                f"<th>{tr('report.col_why')}</th></tr>{cool}</table></div>{cool_csv}</section>"
                 f"<section style='--c:var(--past)'><div class='sec-head'><h2>{tr('report.ended_heading')}</h2>"
                 f"<p>{tr('report.ended_note', then=E(then))}</p></div><ul class='small-print'>{ended}</ul>"
                 f"{reid_html}"
@@ -667,6 +725,14 @@ class _Page:
                 for c in cols) + "</tr>"
         hooks = [t for t in trends_.values() if paid.get(t["id"], {}).get("level") == "not_checkable"]
         unchecked = [t for t in rows["rising"] if t["id"] not in paid]
+        checks = self.csv("report.csv_paid", [
+            ("trend", tr("report.col_trend"), "text"), ("stage", tr("report.col_stage"), "text"),
+            ("momentum", tr("report.col_momentum"), "text"),
+            ("ads", tr("report.glance_ad_library", market=self.market), "text"),
+            ("query", tr("report.col_search"), "text"), ("advertisers", tr("report.csv_advertisers"), "text")],
+            [{**{k: v for k, v in self._csv_trend(trends_[tid]).items() if k in ("trend", "stage", "momentum")},
+              "ads": c["verdict"], "query": c["query_note"],
+              "advertisers": ", ".join(str(a) for a in c["advertisers"] or [])} for tid, c in paid.items()])
         read = "".join(f"<li>{E(x)}</li>" for x in reading)
         if self.paid_checked:
             what = tr("report.paid_checked", market=E(self.market))
@@ -676,7 +742,7 @@ class _Page:
                        if unchecked else "")
         return (f"<div class='sec-head'><h2>{tr('report.paid_heading')}</h2><p>{tr('report.paid_intro')} "
                 f"{what}</p></div><ul class='reading'>{read}</ul>"
-                f"<div class='tw'><table class='matrix'><tr><th></th>{head}</tr>{body}</table></div>"
+                f"<div class='tw'><table class='matrix'><tr><th></th>{head}</tr>{body}</table></div>{checks}"
                 f"<p class='small-print'><b>{tr('report.paid_hooks')}</b> "
                 f"{E(', '.join(t['name'] for t in hooks)) or none}. "
                 f"{not_checked}"
@@ -799,7 +865,8 @@ def build(run: RunFolder, picks_path: Path, *, paid: Path | None = None, prev_sn
     prev_snap = _json(Path(prev), "the previous snapshot") if digest is not None and prev else {}
     title, body = _render(pg, picks, report, cmap, gj, by, moved_page, picked, totals, scale, backtest_data,
                           digest, prev_snap, valid_until_page)
-    (out / "index.html").write_text(_on_the_run_page(run, out, title, body, local=local), encoding="utf-8")
+    (out / "index.html").write_text(_on_the_run_page(run, out, title, body, pg.ds.items, local=local),
+                                    encoding="utf-8")
     from tm.run_page import static   # here, not at the top: see _on_the_run_page
     static.put(out)
     (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
@@ -810,13 +877,13 @@ def build(run: RunFolder, picks_path: Path, *, paid: Path | None = None, prev_sn
     return out
 
 
-def _on_the_run_page(run: RunFolder, out: Path, title: str, body: str, *, local: bool = False) -> str:
+def _on_the_run_page(run: RunFolder, out: Path, title: str, body: str, datasets: dict, *, local: bool = False) -> str:
     """The report on the shared run page (issue #60): the TrendsMesh top bar and theme, the report as the page's
     content, and the run's check-ins under it, settled ones as read-only summaries (an open one, put on the page
     with `tm page build --ask`, is the run page's own decision block). Trend research's check-ins live on the report's
     link (issue #131, the owner's decision 8): the report is the run page, `report`, from E1 on, published with the
     run page's capabilities (its `decisions` db), so it is never a local build unless the session cannot publish
-    (`local`). Its title, body and fixed stylesheets are kept in the folder (`REPORT_PARTS`, hidden, never
+    (`local`). Its title, body, datasets (the CSV buttons', issue #158) and fixed stylesheets are kept in the folder (`REPORT_PARTS`, hidden, never
     published), so every later `tm page build` puts the same report under its check-ins (`run_page.build`); a report
     kept before its stylesheet was a fixed part (issue #129) keeps its CSS inline (`css`). No Google Fonts: every
     view of a shared page would call Google (GDPR), so the theme's system fallbacks are used.
@@ -826,7 +893,7 @@ def _on_the_run_page(run: RunFolder, out: Path, title: str, body: str, *, local:
     made a cycle that broke `tm tool deliver`, `tm kit` and ten other modules loaded first
     (test_imports.py)."""
     from tm import run_page
-    parts = {"title": title, "css": "", "body": body, "styles": list(REPORT_STYLES)}
+    parts = {"title": title, "css": "", "body": body, "styles": list(REPORT_STYLES), "datasets": datasets}
     (out / REPORT_PARTS).write_text(json.dumps(parts, ensure_ascii=False) + "\n", encoding="utf-8")
     m, built = run_page.model(run, out, local=local)
     (out / run_page.BUILD_FILE).write_text(json.dumps(built, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -834,8 +901,13 @@ def _on_the_run_page(run: RunFolder, out: Path, title: str, body: str, *, local:
 
 
 def with_report(run: RunFolder, m: dict, parts: dict) -> dict:
-    """The run page's model `m` with the report as its content (`parts`: its title, CSS and body)."""
+    """The run page's model `m` with the report as its content (`parts`: its title, CSS and body), and the report's
+    datasets beside the check-ins' own (issue #158; their ids start with `report-`, so none meet)."""
     from tm import run_page
+    kept = parts.get("datasets")
+    if isinstance(kept, dict):
+        m["datasets"].items.update(kept)
+    parts = {k: v for k, v in parts.items() if k != "datasets"}
     return {**m, **parts, "fonts": False, "downloads": True,   # its CSV buttons ask for `downloads` (#133)
             "footer": run_page.words.t("footer.built_from", page_language(run).lang, run=run.path.name,
                                        when=m["updated"])}
@@ -914,6 +986,8 @@ def _render(pg: _Page, picks: dict, report: dict, cmap: dict, gj: dict, by: dict
                     for o in picks.get("act_now_other") or [])
     moves = "".join(f"<li><b>{E(trends_[m['id']]['name'])}</b>: {E(_label(m.get('from') or '', tr))} → "
                     f"{E(_label(m.get('to') or '', tr))}. {E(m.get('why') or '')}</li>" for m in picks.get("moves") or [])
+    trends_csv = pg.csv_trends(by, moved, {o["id"]: o.get("note") for o in picks.get("act_now_other") or []}, p)
+    picks_csv = pg.csv_picks([*act, *rising], valid_until, totals)
     # issue #133: the act-now tile and table count and list the recommended trends alone, as the heading does; the
     # bucket's others (`act_now_other`) are in the "others" list under the cards
     by = {**by, "act_now": [trends_[x["id"]] for x in act]}
@@ -924,6 +998,11 @@ def _render(pg: _Page, picks: dict, report: dict, cmap: dict, gj: dict, by: dict
     kept_by_sub: dict[str, int] = {}
     for r in cmap["kept"]:
         kept_by_sub[r["sub_category"]] = kept_by_sub.get(r["sub_category"], 0) + 1
+    searches = [{"search": x["query"], "parent": x["parent"] or "", "relevant": x["relevant"],
+                 "kept": kept_by_sub.get(x["query"], 0)} for x in sorted(q, key=lambda x: ((x["parent"] or ""), x["query"]))]
+    searches_csv = pg.csv("report.csv_searches", [
+        ("search", tr("report.col_search"), "text"), ("parent", tr("report.col_parent"), "text"),
+        ("relevant", tr("report.col_relevant"), "num"), ("kept", tr("report.col_kept"), "num")], searches)
     qrows = "".join(f"<tr><td>{E(x['query'])}</td><td>{E(x['parent'] or '—')}</td><td class='r num'>{x['relevant']}</td>"
                     f"<td class='r num'>{kept_by_sub.get(x['query'], 0)}</td>"
                     f"<td>{tr('report.split_further') if x['relevant'] < cmap['min_relevant'] else ''}</td></tr>"
@@ -945,12 +1024,20 @@ def _render(pg: _Page, picks: dict, report: dict, cmap: dict, gj: dict, by: dict
                        root=E(root), n=root_relevant)
 
     bt_rows = ""
+    bt_csv: list[dict] = []
     for b in backtest_data:
         s = b["summary"]
+        bt_csv += [{"ref": tr("report.backtest_ref", date=day(b["ref"], tr), rule=b.get("rule", "")),
+                    "stage": _label(k, tr), "n": s[k]["n"], "median": s[k]["median_new"],
+                    "share": f"{round((s[k]['share_with_3plus'] or 0) * 100)}%"} for k in LABEL]
         bt_rows += "".join(f"<tr><td>{tr('report.backtest_ref', date=E(day(b['ref'], tr)), rule=E(b.get('rule', '')))}"
                            f"</td><td>{_label(k, tr)}</td>"
                            f"<td class='r num'>{s[k]['n']}</td><td class='r num'>{s[k]['median_new']}</td>"
                            f"<td class='r num'>{round((s[k]['share_with_3plus'] or 0) * 100)}%</td></tr>" for k in LABEL)
+    backtest_csv = pg.csv("report.csv_backtest", [
+        ("ref", tr("report.col_ref_date"), "text"), ("stage", tr("report.col_stage_then"), "text"),
+        ("n", tr("report.col_trends"), "num"), ("median", tr("report.col_median_after"), "num"),
+        ("share", tr("report.col_share_3"), "text")], bt_csv)
     if not bt_rows:
         bt_rows = f"<tr><td colspan='5'>{tr('report.no_backtest')}</td></tr>"
 
@@ -1018,14 +1105,16 @@ def _render(pg: _Page, picks: dict, report: dict, cmap: dict, gj: dict, by: dict
 <div class="counts">{counts}</div>
 <p class="sample"><b>{tr('report.sample_head')}</b> {sample}</p></header>
 {lead}
+{picks_csv}
 <section><div class="sec-head"><h2>{tr('report.moved_heading')}</h2><p>{tr('report.moved_note')}</p></div><ul class="moves">{moves}</ul></section>
 {tables}
+{trends_csv}
 {pg.hooks_section()}
 <section><div class="sec-head"><h2>{tr('report.mapped_heading')}</h2><p>{mapped_note}</p></div>
-<div class="tw"><table><tr><th>{tr('report.col_search')}</th><th>{tr('report.col_parent')}</th><th class="r">{tr('report.col_relevant')}</th><th class="r">{tr('report.col_kept')}</th><th></th></tr>{qrows}</table></div>
+<div class="tw"><table><tr><th>{tr('report.col_search')}</th><th>{tr('report.col_parent')}</th><th class="r">{tr('report.col_relevant')}</th><th class="r">{tr('report.col_kept')}</th><th></th></tr>{qrows}</table></div>{searches_csv}
 <details><summary>{tr('report.left_out', n=len(cmap['dropped']))}</summary><ul class="small-print">{dropped}</ul></details>{aside_list}</section>
 <section><div class="sec-head"><h2>{tr('report.sure_heading')}</h2><p>{tr('report.backtest_note')}</p></div>
-<div class="tw"><table><tr><th>{tr('report.col_ref_date')}</th><th>{tr('report.col_stage_then')}</th><th class="r">{tr('report.col_trends')}</th><th class="r">{tr('report.col_median_after')}</th><th class="r">{tr('report.col_share_3')}</th></tr>{bt_rows}</table></div>
+<div class="tw"><table><tr><th>{tr('report.col_ref_date')}</th><th>{tr('report.col_stage_then')}</th><th class="r">{tr('report.col_trends')}</th><th class="r">{tr('report.col_median_after')}</th><th class="r">{tr('report.col_share_3')}</th></tr>{bt_rows}</table></div>{backtest_csv}
 <p class="small-print">{tr('report.limits')}</p></section>
 </div>
 {digest_view}
