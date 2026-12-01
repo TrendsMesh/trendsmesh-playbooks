@@ -475,6 +475,38 @@ def test_the_refused_reference_rule_for_another_model():
     assert refused_refs.gap(recs[:1], same, [], "take") is None            # one refusal: the identical retry
 
 
+H3_PARAMETERS = ("Prediction failed: Async prediction failed: ModelError: The input was invalid. Please try again with "
+                 "different inputs. (E006) (\u2026): First/last frames cannot be combined with reference media")
+
+
+@pytest.mark.parametrize("error,refused", [
+    (H3_PARAMETERS, False),                                       # H3's real words (#157)
+    ("E006: first frame with references", False),
+    ("E006: first and last frames can't be used with reference images", False),
+    ("E006: Request blocked due to prohibited content guidelines", True),
+    ("E006: prohibited content in the first frame", True),        # a refusal that names the frame is still one
+    ("E006: the first frame and the reference image were flagged by the safety system", True)])
+def test_h3s_own_parameter_error_is_no_refused_reference(error, refused):
+    from tm import refused_refs
+    record = {"status": "failed", "error": error, "model": "minimax/h3",
+              "input": {"prompt": "p", "first_frame_image": "file:a.png", "reference_image_urls": ["file:frame.png"]}}
+    assert refused_refs.refused(record) == ("file:frame.png" if refused else None)
+
+
+def test_a_run_recorded_before_157_is_not_held_for_h3s_own_parameter_error():
+    """#157: earlier versions wrote `refused_reference` for H3's parameter error; such a record holds nothing."""
+    from pathlib import Path
+
+    from tm import refused_refs
+    record = {"model": "minimax/h3", "status": "failed", "error": H3_PARAMETERS, "refused_reference": "file:frame.png",
+              "input": {"prompt": "p", "first_frame_image": "file:a.png", "reference_image_urls": ["file:frame.png"]}}
+    recs = [(Path("take_v01.run.json"), record), (Path("take_v02.run.json"), dict(record))]
+    spec = {"model": "minimax/h3", "input": {"prompt": "p", "first_frame_image": "03_wip/a.png"}}
+    assert refused_refs.gap(recs, spec, [], "take") is None
+    content = dict(record, error="E006: Request blocked due to prohibited content guidelines")
+    assert "leaves out" in refused_refs.gap([(recs[0][0], content)], spec, [], "take")
+
+
 def test_the_refused_reference_check_in_is_asked_only_on_demand(tmp_path):
     from tm import checkins
     for playbook in (CREATE_AD, "organic-video"):

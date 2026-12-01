@@ -4,6 +4,10 @@ What changed in each version of the TrendsMesh playbooks plugin.
 
 ## Unreleased
 
+- **MiniMax H3's error about frames and references is no longer taken for a refused picture.** H3 refuses a first or
+  last frame sent together with reference pictures. That call was recorded as a refused reference picture, and you
+  were asked to choose whether to go on without it. Now it is a plain error, also in videos started before this
+  version; a picture refused for its content is still recorded and asked about.
 - **On Windows, a video step no longer stops now and then on "Expecting ',' delimiter".** ffprobe, which reads a
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.

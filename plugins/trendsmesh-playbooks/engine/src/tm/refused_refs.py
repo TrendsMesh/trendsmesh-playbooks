@@ -27,8 +27,12 @@ from pathlib import Path
 CHECKIN = "refused_reference"
 CHOICES = ("retry", "other_model", "no_reference")
 FAILED = ("failed", "canceled")
-REFUSAL = re.compile(r"\bE006\b|prohibited content|content (?:guidelines|policy|policies)|safety (?:filter|system)",
+CONTENT = re.compile(r"prohibited content|content (?:guidelines|policy|policies)|safety (?:filter|system)",
                      re.IGNORECASE)
+REFUSAL = re.compile(rf"\bE006\b|{CONTENT.pattern}", re.IGNORECASE)
+# H3's own E006, a parameter error and no refusal (#157): "First/last frames cannot be combined with reference media"
+PARAMETERS = re.compile(r"(?:cannot|can't|can not) be (?:combined|used) with reference"
+                        r"|\bfirst(?:\s*(?:/|and|or)\s*last)?[\s_-]*frames?\b.*\breference", re.IGNORECASE | re.DOTALL)
 WARNING = ("Without the reference image, the face in the ad will not be the one you approved in casting.")
 _NOT_IMAGES = ("audio", "video")
 
@@ -59,13 +63,26 @@ def reference_of(inputs: dict) -> str | None:
     return str(first)
 
 
+def parameter_error(record: dict) -> bool:
+    """The prediction failed on H3's own rule (a first or last frame sent with reference media), not on its content:
+    the fix is to drop one of them. An error that says the content was refused is a refusal, whatever it names."""
+    error = str(record.get("error") or "")
+    return bool(PARAMETERS.search(error)) and not CONTENT.search(error)
+
+
 def refused(record: dict) -> str | None:
     """The reference file a failed prediction was refused with (a content refusal of a call with a reference), or
     None. What `replicate_run` writes as the record's `refused_reference`."""
     error = str(record.get("error") or "")
-    if record.get("status") not in FAILED or not REFUSAL.search(error) or "first frame" in error.lower():
-        return None                                     # H3's own E006 (a first frame with references) is no refusal
+    if record.get("status") not in FAILED or not REFUSAL.search(error) or parameter_error(record):
+        return None
     return reference_of(record.get("input") or {})
+
+
+def _refusal(record: dict) -> str | None:
+    """The refused reference of a run record: the one it names, unless its error is the parameter error, which
+    versions before #157 recorded as a refusal."""
+    return None if parameter_error(record) else record.get("refused_reference") or refused(record)
 
 
 def _sends(inputs: dict, reference: str) -> bool:
@@ -105,13 +122,13 @@ def gap(records: list[tuple[Path, dict]], spec: dict, decisions: list[dict], ite
     """Why this call of `item` may not run yet (the module docstring), or None. `records` are the item's run records,
     oldest first (`organic_specs.records`); `spec` the call's (`model`, `input`)."""
     names = [p.name for p, _ in records]
-    refusals = [(i, r) for i, (_, r) in enumerate(records) if r.get("refused_reference") or refused(r)]
+    refusals = [(i, r) for i, (_, r) in enumerate(records) if _refusal(r)]
     if not refusals or any(r.get("status") in ("done", "succeeded") for _, r in records[refusals[-1][0] + 1:]):
         return None                                     # never refused, or a later call made it
     picked = _pick(decisions, names)
     since = [(i, r) for i, r in refusals if picked is None or i > picked[0]]
     i_last, last = refusals[-1]
-    reference = str(last.get("refused_reference") or refused(last))
+    reference = str(_refusal(last))
     inputs = spec.get("input") or {}
     model = str(spec.get("model") or "").split(":", 1)[0]
     choice = picked[1].get("choice") if picked else None

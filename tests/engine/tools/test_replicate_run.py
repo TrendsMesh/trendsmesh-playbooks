@@ -115,6 +115,10 @@ def _record_of(run):
     ("E006: Request blocked due to prohibited content guidelines", True),
     ("The input was flagged by the safety filter: prohibited content", True),
     ("E006: first frame with references", False),                 # H3's own rule, no content refusal
+    ("Prediction failed: Async prediction failed: ModelError: The input was invalid. Please try again with different "
+     "inputs. (E006) (\u2026): First/last frames cannot be combined with reference media", False),   # its real words, #157
+    ("E006: prohibited content in the first frame", True),        # a refusal that names the frame is still one
+    ("E006: the first frame and the reference image were flagged by the safety system", True),
     ("CUDA out of memory", False)])
 def test_a_refused_reference_image_is_recorded(run, tmp_path, monkeypatch, replicate_api, error, refused):
     """#137 item 6: a content refusal of a call that sent a reference image names that image in its record, so the
