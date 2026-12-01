@@ -150,8 +150,11 @@ def _concept(ctx: Context) -> list[dict]:
             link = create_clips.library_link(a, create_clips._record_of(create_clips._answer(ctx.run, a.get("saved")),
                                                                         str(a.get("id")))
                                              if a.get("saved") else None)
-            cards.append({"title": str(names[a.get("id")]), "chips": chips,
-                          "lines": [_w(ctx, "take_from", why=a.get("why") or "")], "media": _model_ad_media(ctx, a),
+            media = _model_ad_media(ctx, a)
+            lines = [_w(ctx, "take_from", why=a.get("why") or "")]
+            if link and not media:
+                lines.append(_w(ctx, "no_thumbnail"))        # an Ad Library ad with no file: said plainly (#172)
+            cards.append({"title": str(names[a.get("id")]), "chips": chips, "lines": lines, "media": media,
                           **({"link": {"href": link, "text": _w(ctx, "open_ad_library")}} if link else {})})
         blocks.append({"kind": "cards", "title": _w(ctx, "model_ads"), "items": cards})
     trends = [t for t in data.get("trends") or [] if isinstance(t, dict)]

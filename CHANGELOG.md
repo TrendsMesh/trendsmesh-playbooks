@@ -15,6 +15,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
   tile. Both now have the ad's spend, results of the 30 needed, cost per result, CPM and CTR, from its weekly rows
   (the report its impressions and plays too). The report no longer says that no step is weak by design when the
   structure was not judged.
+- **Model ads from TrendsMesh have their thumbnails on the concepts page.** `tm ad clips` looked for an `id`, and a
+  TrendsMesh answer names its videos by `asset_id`, so nothing was saved. An Ad Library ad with no picture now says
+  plainly that there is no thumbnail, only its link.
 
 ## 0.14.1
 

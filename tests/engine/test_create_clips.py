@@ -188,3 +188,74 @@ def test_an_unreadable_answer_and_an_answer_without_the_ad_are_told_apart(tmp_pa
     _write(run, "02_research/ad_library/ads_planner.json", {"data": [{"id": "ad_9"}]})
     rows = {r["id"]: r for r in create_clips.fetch(run, run.path / "03_wip/concepts_v01.json")["ads"]}
     assert "does not hold the ad ad_1" in rows["ad_1"]["problem"] and "can't be read" not in rows["ad_1"]["problem"]
+
+
+# --- issue #172, the comment of 2026-11-25: TrendsMesh's asset_id and thumbnail_url; no thumbnail said plainly -------
+
+VIDEOS = {"videos": [{"asset_id": "tm_7", "creator": "made_up", "views": 1000, "url": "https://video.example/page/tm_7",
+                      "thumbnail_url": "https://img.example/tm_7.jpg"},
+                     {"asset_id": "tm_8", "thumbnail_url": "https://img.example/tm_8.jpg"}]}
+
+
+def _tm_concepts(run, ads):
+    _write(run, "02_research/trend_videos.json", VIDEOS)
+    data = concepts(model_ads=ads)
+    for c, ad in zip(data["concepts"], (ads[0]["id"], ads[-1]["id"])):
+        c["model_ad"] = ad
+    return _write(run, "03_wip/concepts_v01.json", data)
+
+
+def _tm_ad(ad_id="tm_7"):
+    return {"id": ad_id, "source": "trendsmesh", "why": "its opening", "saved": "02_research/trend_videos.json"}
+
+
+def test_a_trendsmesh_model_ad_gets_the_thumbnail_of_its_asset_id(tmp_path, web):
+    run = _new(tmp_path)
+    path = _tm_concepts(run, [_tm_ad("tm_8"), {"id": "m3", "source": "guess", "why": "a format I know"}])
+    row = {r["id"]: r for r in create_clips.fetch(run, path)["ads"]}["tm_8"]
+    assert row["thumb"] == "02_research/clips/tm_8_thumb.jpg" and "no object with that id" not in (row["problem"] or "")
+    assert "https://img.example/tm_8.jpg" in web and "https://img.example/tm_7.jpg" not in web       # its own, not a neighbour's
+    assert (run.path / row["thumb"]).is_file()
+
+
+def test_the_concepts_page_shows_a_trendsmesh_model_ads_thumbnail(tmp_path, web):
+    run = _new(tmp_path, evidence="trendsmesh")
+    path = _tm_concepts(run, [_tm_ad(), {"id": "m3", "source": "guess", "why": "a format I know"}])
+    create_clips.fetch(run, path)
+    assert _check(run, "concepts", json.loads(path.read_text(encoding="utf-8"))) == []
+    ask = _write(run, "03_wip/my_ask.json", {"checkin": "concept", "title": "Concepts", "question": "Which one?",
+                                             "options": [{"choice": "accept", "label": "Go"}]})
+    html = (run.path / run_page.build(run, ask)["folder"] / "index.html").read_text(encoding="utf-8")
+    assert "_tm_7_thumb.jpg" in html and "No thumbnail" not in html
+
+
+LIBRARY = {"data": [{"id": "ad_5", "page_name": "Made-up Planner", "ad_snapshot_url": SNAPSHOT.replace("ad_1", "ad_5")}]}
+
+
+def test_an_ad_library_ad_with_no_video_file_says_there_is_no_thumbnail_only_the_link(tmp_path, web):
+    run = _new(tmp_path)
+    _write(run, "02_research/ad_library/ads_planner.json", LIBRARY)
+    ad = {"id": "ad_5", "source": "ad_library", "why": "its layout", "saved": "02_research/ad_library/ads_planner.json"}
+    path = _tm_concepts(run, [ad, {"id": "m3", "source": "guess", "why": "a format I know"}])
+    got = create_clips.fetch(run, path)
+    row = {r["id"]: r for r in got["ads"]}["ad_5"]
+    assert row["thumb"] is None and "no video file" in row["problem"]
+    assert "no thumbnail" in create_clips.words(got) and "only its link" in create_clips.words(got)
+    assert _check(run, "concepts", json.loads(path.read_text(encoding="utf-8"))) == []
+    ask = _write(run, "03_wip/my_ask.json", {"checkin": "concept", "title": "Concepts", "question": "Which one?",
+                                             "options": [{"choice": "accept", "label": "Go"}]})
+    html = (run.path / run_page.build(run, ask)["folder"] / "index.html").read_text(encoding="utf-8")
+    assert html.count("No thumbnail for this ad: only the link to it in the Ad Library.") == 1        # never for a guess
+    assert "https://www.facebook.com/ads/library/?id=ad_5" in html and "access_token" not in html
+
+
+def test_a_run_without_a_thumbnail_says_why_whatever_the_source(tmp_path, web):
+    """words() promises a thumbnail only where there is one."""
+    said = create_clips.words({"ads": [{"id": "ad_5", "clip": None, "thumb": None, "problem": "x", "link": None}]})
+    assert "shows its thumbnail" not in said
+
+
+def test_an_object_that_only_names_the_ad_does_not_hide_the_one_with_its_files(tmp_path, web):
+    answer = {"matches": [{"asset_id": "tm_7"}], "videos": VIDEOS["videos"]}
+    assert create_clips._record_of(answer, "tm_7")["thumbnail_url"] == "https://img.example/tm_7.jpg"
+    assert create_clips._record_of({"matches": [{"asset_id": "tm_7"}]}, "tm_7") == {"asset_id": "tm_7"}

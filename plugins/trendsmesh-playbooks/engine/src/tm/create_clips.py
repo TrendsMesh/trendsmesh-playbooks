@@ -11,7 +11,9 @@ answer by its id, and the first video file and preview image it names are downlo
 
 The concepts page shows a model ad's `clip` and `thumb` when the concepts file names them, else these files. A file
 already there is kept (no new download). An ad whose answer names no video file (an image ad, or an answer with only
-the Ad Library's snapshot page) gets its thumbnail alone, and says so. A model ad from the Ad Library gets `link`,
+the Ad Library's snapshot page) gets its thumbnail alone, and says so; one whose answer names no image either has no
+thumbnail, and its card says so beside its link (issue #172). A TrendsMesh answer's video is matched by its
+`asset_id`, its thumbnail its `thumbnail_url`. A model ad from the Ad Library gets `link`,
 its public Ad Library page (`LIBRARY_PAGE`, issue #144), which the concepts page shows as "Open in the Ad Library"
 beside its thumbnail. Only http(s) URLs of a video (or an image) are
 fetched, never the snapshot page, whose URL carries an access token. Nothing here spends money.
@@ -47,7 +49,7 @@ VIDEO_KEYS = ("video_hd_url", "video_sd_url", "watermarked_video_hd_url", "water
               "download_url")
 IMAGE_KEYS = ("video_preview_image_url", "thumbnail_url", "preview_image_url", "original_image_url",
               "resized_image_url", "image_url")
-ID_KEYS = ("id", "ad_archive_id", "ad_id", "video_id")
+ID_KEYS = ("id", "ad_archive_id", "ad_id", "video_id", "asset_id")     # asset_id: a TrendsMesh video (issue #172)
 LIBRARY_PAGE = "https://www.facebook.com/ads/library/?id={id}"   # the ad's public page, never its snapshot URL
 _SAFE = re.compile(r"[^A-Za-z0-9_-]+")
 
@@ -89,8 +91,9 @@ def _decoded(node: object) -> object:
 
 
 def _record_of(answer: object, ad_id: str) -> dict | None:
-    """The object in the answer whose id is the model ad's id (anywhere in it, a JSON text in it decoded)."""
-    stack, depth = [answer], 0
+    """The object in the answer whose id is the model ad's id (anywhere in it, a JSON text in it decoded): the first
+    that names a video file or an image, else the first (a list of ids can name the ad before its own object)."""
+    stack, depth, first = [answer], 0, None
     while stack:
         node = stack.pop()
         if isinstance(node, (str, list)) and depth < 50:
@@ -101,11 +104,13 @@ def _record_of(answer: object, ad_id: str) -> dict | None:
                 continue
         if isinstance(node, dict):
             if any(str(node.get(k)) == ad_id for k in ID_KEYS if node.get(k) is not None):
-                return node
+                if _url(node, VIDEO_KEYS + IMAGE_KEYS):
+                    return node
+                first = first or node
             stack.extend(node.values())
         elif isinstance(node, list):
             stack.extend(reversed(node))
-    return None
+    return first
 
 
 def _url(node: object, keys: tuple[str, ...]) -> str | None:
@@ -249,8 +254,13 @@ def words(result: dict) -> str:
         got = ", ".join(x for x in (r["clip"], r["thumb"]) if x) or "nothing saved"
         lines.append(f"- {r['id']}: {got}" + (f" ({r['problem']})" if r["problem"] else "")
                      + (f"; {r['link']}" if r.get("link") else ""))
-    missing = [r["id"] for r in result["ads"] if not r["clip"]]
+    missing = [r for r in result["ads"] if not r["clip"]]
+    bare = [str(r["id"]) for r in missing if not r["thumb"] and r.get("link")]
+    none = [str(r["id"]) for r in missing if not r["thumb"] and not r.get("link")]
     tail = (" A model ad without a clip shows its thumbnail, with \"Open in the Ad Library\" for one from the Ad "
-            "Library: say so to the user at the check-in." if missing else "")
+            "Library: say so to the user at the check-in." if any(r["thumb"] for r in missing) else "")
+    tail += (f" {', '.join(bare)}: no thumbnail either (the saved answer names none), so the card says so and shows "
+             "only its link to the Ad Library: say so to the user too." if bare else "")
+    tail += f" {', '.join(none)}: neither a clip nor a thumbnail, so the card has no picture." if none else ""
     return "The model ads' clips for the concepts page:\n" + "\n".join(lines) + "\n" + \
         "The page shows them by themselves (no need to name them in the concepts file)." + tail
