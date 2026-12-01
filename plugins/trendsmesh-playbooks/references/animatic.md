@@ -28,7 +28,8 @@ block says what the storyboard shows:
 - `label` names the beat (HOOK, PROOF, CTA).
 - `texts` are the on-screen texts, verbatim from the beat, in the trend's text style (CB7: where
   and when the evidence videos put their text): `style` is where it sits (`center`, `top`, `box`,
-  `chip`, `cta`), `at` when it shows, `size` its size in pixels on the 1080-wide stage.
+  `chip`, `cta`), `at` when it shows, `size` its size in pixels on the 1080-wide stage. A beat whose
+  `texts` say nothing is drawn with its `ost`.
 - `params.image` (optional) is a picture of the product kept in the run, named by its path from the run
   folder (like `01_base/product.png`: PNG, JPEG or WebP, up to 2 MiB). The style module draws it. A path
   outside the run or a web address stops the animatic step.

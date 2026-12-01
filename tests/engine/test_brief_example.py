@@ -47,6 +47,19 @@ def test_the_examples_have_their_plugin_blocks_and_views():
     assert brief_organic.posting_problems(organic) == [] and brief_organic.plan_problems(organic) == []
 
 
+@pytest.mark.parametrize("kind", ["ad", "organic"])
+def test_every_beat_of_the_examples_says_its_on_screen_texts_for_the_animatic(kind):
+    """Issue #155: a brief written from the example carries each beat's `animatic.texts`, words of its `ost`."""
+    brief = _ad() if kind == "ad" else _example()["_organic_video_brief"]
+    for concept in brief["concepts"]:
+        for beat in concept["beats"]:
+            texts = beat["animatic"].get("texts") or []
+            assert texts and all(x["str"].strip() and x["style"] for x in texts), (concept["id"], beat["ost"])
+            assert all(beat["t0"] <= x["at"] < beat["t1"] for x in texts), (concept["id"], beat["ost"])
+    if kind == "organic":
+        assert all(x["str"] in b["ost"] for c in brief["concepts"] for b in c["beats"] for x in b["animatic"]["texts"])
+
+
 def test_the_skill_points_to_the_example_not_to_the_repository():
     flow = (SKILL / "references" / "flow.md").read_text(encoding="utf-8")
     rules = (SKILL / "references" / "rules.md").read_text(encoding="utf-8")

@@ -8,8 +8,8 @@ from datetime import date
 
 import pytest
 
-from tm import (audience, brief, brief_checks, brief_config, brief_organic, brief_page, checkins, flow, manifest,
-                page_text, paths, seeds, state, stepchecks)
+from tm import (animatic, audience, brief, brief_checks, brief_config, brief_organic, brief_page, checkins, flow,
+                manifest, page_text, paths, seeds, state, stepchecks)
 from tm.cli import main
 from tm.flow import complete, decide
 from tm.playbooks import CREATIVE_BRIEF
@@ -236,6 +236,20 @@ def test_the_organic_brief_passes_both_stages(run):
     data = organic_brief()
     assert _text(_problems(run, data, "organic_concepts")) == ""
     assert _text(_problems(run, data, "organic_views")) == ""
+
+
+def test_a_brief_with_only_ost_passes_the_check_and_every_ost_reaches_the_animatic(run):
+    """Issue #155: `tm brief check` need not refuse a beat with `ost` and no `animatic.texts`: the one way an animatic
+    is drawn (the style's build prompt) says every beat's `ost`. If that stops being so, the check must refuse it."""
+    data = organic_brief()
+    for c in data["concepts"]:
+        for k, beat in enumerate(c["beats"], 1):
+            beat.update(ost=f"Line {c['id']} {k}", ost_strong=True, animatic={"label": "HOOK", "texts": []})
+    assert _text(_problems(run, data, "organic_concepts")) == ""
+    for c in data["concepts"]:
+        said = animatic.content(data, c)
+        for beat in c["beats"]:
+            assert f'- On screen, word for word: "{beat["ost"]}"' in said
 
 
 def test_an_organic_brief_is_not_an_ad_brief(run):
