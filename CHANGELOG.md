@@ -10,6 +10,14 @@ What changed in each version of the TrendsMesh playbooks plugin.
   version; a picture refused for its content is still recorded and asked about.
 - **A beat's on-screen text always goes into its animatic.** A beat whose animatic texts are left out or blank uses its
   line from the brief's "Text on screen" column. The organic example brief now gives each beat's animatic texts too.
+- **A search for anything over a folder that holds your keys is denied, like a search for a key word.** In a
+  TrendsMesh workspace with `.secrets/` or a `.env` file, `grep -r '.*' .`, `rg .`, `findstr /s . *` and
+  `Get-ChildItem -Recurse | Select-String -Pattern '.*'` printed those files too. The key guard now denies them, and
+  a Grep with an empty pattern as well. A search of a narrower folder such as `runs/` still passes.
+- **The key guard no longer stops some ordinary commands.** `find . -exec ... \;`, `find . \( ... \)` and a command
+  carried on to the next line with a `\` were read as a search of the whole disk. In a workspace, a list of patterns
+  after `-Pattern` (`-Pattern '^#+ .*', '.*TODO.*'`) was read as a file name. In a session that runs in your home
+  folder, `cd project && find .` was read as a search of all of it.
 - **On Windows, a video step no longer stops now and then on "Expecting ',' delimiter".** ffprobe, which reads a
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.

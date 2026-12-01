@@ -181,8 +181,8 @@ $out = foreach ($c in $calls) {
 """
 
 
-def _run_ps(calls: list[str], env: dict, tmp: Path) -> list[str]:
-    pwsh = shutil.which("pwsh") or shutil.which("powershell")
+def _run_ps(calls: list[str], env: dict, tmp: Path, pwsh: str | None = None) -> list[str]:
+    pwsh = pwsh or shutil.which("pwsh") or shutil.which("powershell")
     if pwsh is None:
         pytest.skip("no PowerShell on this computer")
     (tmp / "calls.json").write_text(json.dumps(calls, ensure_ascii=False), encoding="utf-8")

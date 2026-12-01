@@ -256,6 +256,10 @@ t deny:key-search "$W" Bash '{"command":"grep -r API ."}'
 t deny:key-search "$W" Bash '{"command":"grep -r r8_ ."}'
 t deny:key-search "$W" Bash '{"command":"grep -rI '"'"''"'"' ."}'
 t deny:key-search "$W" Grep '{"pattern":".*"}'
+t deny:key-search "$W" Grep '{"pattern":""}'
+t deny:key-search "$W" Grep '{"pattern":"^","path":"."}'
+t allow "$W" Grep '{"pattern":"","path":"runs"}'
+# (a command that searches so is in guard-cases.tsv, issue 148)
 t deny:key-search "$W/runs" Bash '{"command":"grep -r token .."}'
 t deny:key-search "$TMP" Grep '{"pattern":"REPLICATE","path":"ws","output_mode":"content"}'
 
