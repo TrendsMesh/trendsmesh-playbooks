@@ -73,8 +73,9 @@ BEGIN { NL = sprintf("%c", 4) }
     if (mode == "ps") {
       if (c == "`") {   # PowerShell's escape: the next character as it is
         x = substr(s, i + 1, 1); i++
-        if (x != NL) { e = e x; cur = cur x }
-        h = h c x; continue
+        if (x != NL) { e = e x; cur = cur x; h = h c x }
+        else h = h " "   # a continued line
+        continue
       }
       if (c == "@" && (substr(s, i + 1, 1) == "'" || substr(s, i + 1, 1) == "\"")) {
         qc = substr(s, i + 1, 1); rest = substr(s, i + 2); j = index(rest, NL)
@@ -112,7 +113,9 @@ BEGIN { NL = sprintf("%c", 4) }
       x = substr(s, i + 1, 1); i++
       if (x ~ /[*?[]/) e = e "_"
       else if (x != NL) e = e "/" x
-      h = h c x; cur = cur c x; continue
+      if (x != NL) { h = h c x; cur = cur c x }
+      else { h = h " "; cur = cur " " }   # a continued line
+      continue
     }
     if (c == "'" || (c == "$" && substr(s, i + 1, 1) == "'")) {
       ansi = c == "$"; if (ansi) i++

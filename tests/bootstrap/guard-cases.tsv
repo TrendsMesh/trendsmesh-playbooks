@@ -1,0 +1,151 @@
+# The key guard's shared cases: each is decided by every engine on the computer (guard-secrets.sh, and guard-secrets.ps1
+# under PowerShell 7 and Windows PowerShell 5.1) by tests/engine/test_guard_cases.py, and all must decide the same.
+# One case a line, tab-separated: what is expected (allow, or deny:<rule>), the session's folder (several with a comma),
+# the tool, its command. ⏎ is a line break; {W} and the like are the folders' paths:
+#   C   ordinary coding, no workspace        W   a TrendsMesh workspace that keeps keys in .secrets/
+#   W2  a workspace with no key store        W3  a workspace that keeps keys in a .env file
+#   R   W's runs/ folder                     H   home, above the plugin's data folder; it holds my proj/ and proj/
+#   P   the plugin's own source              D   the plugin's data folder
+
+# --- A recursive search for anything (issue 148, line 173) ---------------------------------------------------------
+# A pattern that matches anything counts as a key word where the searched folder holds .secrets/ or a .env file.
+deny:key-search	W,W3	Bash	grep -r '.*' .
+deny:key-search	W,W3	Bash	grep -rn "." .
+deny:key-search	W,W3	Bash	grep -r . .
+deny:key-search	W,W3	Bash	grep -r '^' .
+deny:key-search	W	Bash	grep -r '$' .
+deny:key-search	W	Bash	grep -rE '(.*)' ./
+deny:key-search	W	Bash	grep -rh '' .
+deny:key-search	W	Bash	grep -r -e '' .
+deny:key-search	W	Bash	grep -re '.*'
+deny:key-search	W	Bash	grep -re.+ .
+deny:key-search	W	Bash	grep -R --regexp='^.*$' .
+deny:key-search	W	Bash	grep -rn '.*'
+deny:key-search	W	Bash	grep -rn -A 3 '.*'
+deny:key-search	W	Bash	grep -d recurse '.*' .
+deny:key-search	W	Bash	grep --recursive --include='*.txt' '.+' .
+deny:key-search	W	Bash	grep -r '^title' -e '.*' .
+deny:key-search	W	Bash	grep -r -e '^a/b' -e '.*' .
+deny:key-search	W	Bash	grep -r '.*' runs/ .
+deny:key-search	W	Bash	grep -r '.*' runs/..
+deny:key-search	W	Bash	grep -r '.*' {W}
+deny:key-search	W	Bash	grep -r '.*' "{W}/"
+deny:key-search	W	Bash	grep -r '.*' "$PWD"
+deny:key-search	W	Bash	grep -r '.*' $(pwd)
+deny:key-search	W	Bash	grep -r '.*' {.,runs}
+deny:key-search	W	Bash	egrep -r '.*' *
+deny:key-search	W	Bash	/usr/bin/grep -r '.*' .
+deny:key-search	R	Bash	grep -r '.*' ..
+deny:key-search	R	Bash	grep -r '.*' {W}
+deny:key-search	R	Bash	cd .. && grep -r '^' .
+deny:key-search	W,W3	Bash	rg '.*'
+deny:key-search	W	Bash	rg .
+deny:key-search	W	Bash	rg -uu --no-filename ''
+deny:key-search	W	Bash	rg --hidden -e '^' .
+deny:key-search	W	Bash	rg --hidden '.*' ./
+deny:key-search	W	Bash	ag '.*'
+deny:key-search	W	Bash	sudo grep -r . .
+deny:key-search	W	Bash	LC_ALL=C grep -r '.*' .
+deny:key-search	W	Bash	time grep -r '.*' .
+deny:key-search	W	Bash	find . -type f -exec grep '.*' {} +
+deny:key-search	W	Bash	find . -type f -print0 | xargs -0 grep -h '^'
+deny:key-search	W	Bash	find . -type f | while read f; do grep . "$f"; done
+deny:key-search	W	Bash	for f in $(find .); do grep '.*' $f; done
+deny:key-search	W	Bash	if true; then grep -r '.*' .; fi
+deny:key-search	W	Bash	(grep -r '.*' .) > runs/x/all.txt
+deny:key-search	W	Bash	ls; grep -r '.*' . | head -50
+deny:key-search	W	Bash	bash -c "grep -r '^' ."
+deny:key-search	W	Bash	bash <<'EOF'⏎grep -r '^' .⏎EOF
+deny:key-search	W	Bash	cd runs/.. && grep -r '.*' .
+deny:key-search	W	Bash	cd $X && grep -r '.*' .
+deny:key-search	W	Bash	x=$(grep -r '.*' .)
+deny:key-search	W	Bash	echo "$(grep -r '^' .)"
+deny:key-search	W,W3	Bash	findstr //s //r "^" *
+deny:key-search	W	Bash	cmd /c "findstr /s . *"
+deny:key-search	W	Bash	powershell -Command "Get-ChildItem -Recurse | Select-String '^'"
+deny:key-search	W,W3	PowerShell	Get-ChildItem -Recurse | Select-String -Pattern '.*'
+deny:key-search	W,W3	PowerShell	Get-ChildItem -Recurse | Select-String -Pattern '.'
+deny:key-search	W	PowerShell	gci -r | sls '^'
+deny:key-search	W	PowerShell	gci . -s -Force | sls '$'
+deny:key-search	W	PowerShell	Get-ChildItem -Recurse -File | Select-String -Pattern ''
+deny:key-search	W	PowerShell	Get-ChildItem -Recurse | Select-String -Pattern ""
+deny:key-search	W	PowerShell	dir -Recurse | sls -Pattern:'$'
+deny:key-search	W	PowerShell	gci -Path . -Recurse -Force | sls -Pattern '^#', '^'
+deny:key-search	W	PowerShell	Get-ChildItem {W} -Recurse | Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	Get-ChildItem -Path "{W}" -Recurse | Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	Get-ChildItem -Path runs, . -Recurse | Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	Get-ChildItem -Path $PWD -Recurse | Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	Get-ChildItem -Recurse -Include *.txt | Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	Get-ChildItem -ErrorAction SilentlyContinue -Recurse | Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	gci -Recurse | gc | sls '.'
+deny:key-search	W	PowerShell	gci -Recurse | ForEach-Object { Select-String -Path $_.FullName -Pattern '.' }
+deny:key-search	W	PowerShell	foreach ($f in (gci -Recurse)) { sls -Pattern '.' -Path $f }
+deny:key-search	W	PowerShell	Select-String -Pattern '.' -Path (Get-ChildItem -Recurse)
+deny:key-search	W	PowerShell	$all = Get-ChildItem -Recurse |⏎  Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	Get-ChildItem -Recurse `⏎  | Select-String -Pattern '.*'
+deny:key-search	W	PowerShell	(Get-ChildItem -Recurse) | Select-String -Pattern '.*'
+deny:key-search	R	PowerShell	Get-ChildItem .. -Recurse | Select-String -Pattern '.*'
+deny:key-search	W,W3	PowerShell	findstr /s . *
+deny:key-search	W	PowerShell	findstr /S /N /C:".*" *.*
+deny:key-search	W	PowerShell	findstr /sin "^" *
+deny:key-search	W	PowerShell	findstr /s "title ." .\*
+deny:key-search	W	PowerShell	cmd /c "findstr /s . *"
+deny:key-search	W	PowerShell	grep -r '^' .
+deny:key-search	W	PowerShell	rg '^'
+deny:key-search	W	PowerShell	gci -Recurse | sls -Pattern ('.')
+deny:key-search	W	PowerShell	gci -Recurse | sls -Pattern @('^#', '^')
+deny:key-search	W	PowerShell	gci (Get-Location) -Recurse | sls '.'
+deny:key-search	W	Bash	grep -rn -- '.*' .
+deny:key-search	W	Bash	grep -re '' .
+deny:key-search	W	Bash	rg --regexp=''
+deny:key-search	W	PowerShell	gci -Recurse | sls -Pattern:''
+deny:key-search	W	Bash	rg --unknown x '.*'
+deny:key-search	W	Bash	rg --files | xargs grep .
+deny:key-search	W	Bash	ls -R | xargs grep .
+# The same search of a narrower folder, of one file or of what is piped in passes, as does a pattern that says something.
+allow	W,W2,W3	Bash	grep -r '.*' runs/
+allow	W,W3	Bash	grep -rn '.' runs
+allow	W	Bash	grep -r . runs/x
+allow	W	Bash	grep -rn '' runs/x/a.txt
+allow	W	Bash	grep -r -e '.*' ./runs
+allow	W	Bash	grep -rn . "{W}/runs"
+allow	W	Bash	grep '.*' notes.md
+allow	W	Bash	grep -c '' runs/x/a.txt
+allow	W	Bash	cat notes.md | grep .
+allow	W	Bash	cat notes.md | rg .
+allow	W	Bash	git log | grep '^'
+allow	W	Bash	ls | grep '^'
+allow	W	Bash	find runs -type f | grep .
+allow	W	Bash	find . -name '*.md' | grep '.'
+allow	W	Bash	find runs -type f -exec grep -c . {} +
+allow	W	Bash	find runs -name '*.md' | xargs grep -h '^'
+allow	W	Bash	find . -type f | wc -l; grep . notes.md
+allow	W	Bash	grep -rn 'hook.*rate' .
+allow	W	Bash	grep -rnE '^#+ .*' .
+allow	W	Bash	rg . runs
+allow	W	Bash	rg 'hook' .
+allow	W	Bash	rg -A 3 hook .
+allow	W	Bash	grep -rn '.*' {P}/engine
+allow	W	Bash	git commit -m "why grep -r '^' . is denied"
+allow	W	Bash	cat >> runs/x/notes.md <<'EOF'⏎grep -r '.*' . is denied⏎EOF
+allow	W	Bash	jq . runs/x/a.json
+allow	W	Bash	tm next --run runs/x --json | grep -n '.'
+allow	W	Bash	find . -type f -exec ls {} +
+allow	R	Bash	grep -rn '^' .
+allow	C,W2	Bash	grep -r '.*' .
+allow	C,W2	Bash	rg .
+allow	W	Bash	findstr . "runs/x/a.txt"
+allow	W,W2,W3	PowerShell	Get-ChildItem runs -Recurse | Select-String -Pattern '.*'
+allow	W	PowerShell	Get-ChildItem -Path runs\01-refresh-ad -Recurse -Filter *.md | Select-String -Pattern '.*'
+allow	W	PowerShell	Get-ChildItem -Recurse -Path .\runs -File | sls -Pattern '.'
+allow	W	PowerShell	Get-Content notes.md | sls -Pattern '.'
+allow	W	PowerShell	Select-String -Path runs\x\*.md -Pattern '^'
+allow	W	PowerShell	Select-String '^' notes.md
+allow	W	PowerShell	Get-ChildItem -Recurse -Filter *.md; sls -Pattern '.' -Path notes.md
+allow	W	PowerShell	Get-ChildItem -Recurse | Select-String -Pattern 'hook.*rate'
+allow	W	PowerShell	Get-ChildItem -Recurse | Where-Object { $_.Name -match '.' } | Select-Object Name
+allow	W	PowerShell	Get-ChildItem | Select-String -Pattern 'x'
+allow	W	PowerShell	findstr . runs\x\a.txt
+allow	W	PowerShell	findstr /s . runs\*.md
+allow	C,W2	PowerShell	Get-ChildItem -Recurse | Select-String -Pattern '.*'
+allow	C,W2	PowerShell	findstr /s . *

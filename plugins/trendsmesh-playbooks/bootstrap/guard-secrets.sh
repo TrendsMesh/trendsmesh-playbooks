@@ -49,7 +49,7 @@
 #                  passes (command-words.awk says which strings a shell still runs as code, and
 #                  where a quoted one counts in PowerShell, which expands it as a path);
 #   key-search     a recursive search, for replicate, elevenlabs, token, secret, api, key, r8_,
-#                  sk_ or anything ('' or .*), of a folder that holds .secrets/ or a .env file (the
+#                  sk_ or anything ('', ., .*, ^, $; search-any.awk reads it in a command), of a folder that holds .secrets/ or a .env file (the
 #                  Grep path, or the session's folder or its parent for a command that names no
 #                  narrower path such as runs/ or a full path to a folder outside it). A Grep
 #                  whose folder holds .secrets/ counts from any session folder. A command's
@@ -295,6 +295,13 @@ store_at() {  # does folder $1 hold .secrets/ or a .env file?
   for f in "$1"/*.env; do [ -e "$f" ] && return 0; break; done
   return 1
 }
+holds_store() {  # does a search of folder $1 (? for an unknown one) read a key store the session's folder or its parent holds, or one of its own?
+  [ "$1" != "?" ] || { [ -n "$here$up" ]; return; }
+  fl=$(printf '%s' "$1" | lower); fl=${fl%/}
+  [ -z "$here" ] || case "$cl/" in "$fl"/*) return 0 ;; esac
+  [ -z "$up" ] || case "${cl%/*}/" in "$fl"/*) return 0 ;; esac
+  store_at "$1"
+}
 if [ -z "$rule" ] && [ "$tool" != Glob ]; then
   hit=$(mi "$Q" '(^|[/ =(])\.secrets(/|[ ;|&)]|$)|api_keys\.env')
   [ -n "$hit" ] || [ -z "$workspace" ] ||
@@ -321,7 +328,7 @@ if [ -z "$rule" ] && { [ -n "$workspace" ] || [ "$tool" = Grep ]; }; then
       if [ -e "$root/.secrets" ] || { [ -n "$workspace" ] && store_at "$root"; }; then
         pat=$(get '^tool_input\.pattern$')
         hit=$(mi "$pat" "$words")
-        [ -n "$hit" ] || [ -z "$(mi "$pat" '^[.^$*+?()|= -]*$')" ] || hit=$pat
+        [ -n "$hit" ] || [ -z "$(mi "_$pat" '^_[.^$*+?()|= -]*$')" ] || hit="a pattern that matches any text"
       fi ;;
     Bash|PowerShell)
       if [ -n "$workspace" ] && [ -n "$cwd" ] && { store_at "$cwd" || store_at "$cwd/.."; }; then
@@ -355,6 +362,19 @@ if [ -z "$rule" ] && { [ -n "$workspace" ] || [ "$tool" = Grep ]; }; then
           && { { [ -z "$(mi "$HQ" "$narrow")" ] && [ -z "$nar" ]; } || [ -n "$(mi "$HQ" "$rootish")" ] || [ -n "$wide" ]; }; then
           hit=$(mi "$HP" "$words")
         fi
+      fi
+      # A pattern that matches anything is a key word too, as in a Grep (search-any.awk: the folders
+      # the command searches for anything, recursively).
+      if [ -z "$hit" ] && [ -n "$workspace" ] && [ -n "$cwd" ] \
+        && [ -n "$(mi "$H" '(^|[^a-z0-9_-])([a-z]?r?grep|rg|ag|ack|findstr|select-string|sls)([^a-z0-9_]|$)')" ]; then
+        here= up=
+        store_at "$cwd" && here=1
+        store_at "$cwd/.." && up=1
+        found=$(printf '%s\n' "$H" | CWD=$cwd HOMEO=$(printf '%s' "${HOME:-${USERPROFILE:-}}" | slashes) \
+          awk -v mode=$mode -f "$HERE/search-any.awk" 2>/dev/null | while IFS= read -r f; do
+            holds_store "$f" && { echo 1; break; }
+          done)
+        [ -z "$found" ] || hit="a pattern that matches any text"
       fi ;;
   esac
   [ -n "$hit" ] && deny key-search "this search covers a folder that holds the workspace's key store (.secrets/ or a .env file) and looks for a key word" \

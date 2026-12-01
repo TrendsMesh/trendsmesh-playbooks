@@ -4,6 +4,10 @@ What changed in each version of the TrendsMesh playbooks plugin.
 
 ## Unreleased
 
+- **A search for anything over a folder that holds your keys is denied, like a search for a key word.** In a
+  TrendsMesh workspace with `.secrets/` or a `.env` file, `grep -r '.*' .`, `rg .`, `findstr /s . *` and
+  `Get-ChildItem -Recurse | Select-String -Pattern '.*'` printed those files too. The key guard now denies them, and
+  a Grep with an empty pattern as well. A search of a narrower folder such as `runs/` still passes.
 - **On Windows, a video step no longer stops now and then on "Expecting ',' delimiter".** ffprobe, which reads a
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.
