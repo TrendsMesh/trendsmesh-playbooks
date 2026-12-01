@@ -49,6 +49,25 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **Model ads from TrendsMesh have their thumbnails on the concepts page.** `tm ad clips` looked for an `id`, and a
   TrendsMesh answer names its videos by `asset_id`, so nothing was saved. An Ad Library ad with no picture now says
   plainly that there is no thumbnail, only its link.
+- **On Free, a trend's stage can't be said in words either.** "Still early, catch it now", "viral right now" or the
+  Polish "jeszcze wcześnie" passed in an idea's reason and steps, and a week day's format was not checked at all.
+  The checks now refuse them, in Polish too, and read the format; "early morning routine", "a viral infection" or
+  "how to go viral" are still fine.
+- **On Free, an approved week still says its trends are guesses.** Once approved, the week on the run page kept only
+  the list of days. It now keeps the banner, the "Guess" labels, where each idea's trend was seen and the "With
+  TrendsMesh" box, and later guesses for the flexible day don't change them.
+- **A new channel is asked about its text set when only the brand has one.** The brand's set, saved by an earlier
+  ad, was used for the channel's captions without a word. The images stage now shows the "Text set" item with the
+  brand's set first, picked and marked "your brand's set", and two other sets beside it, drawn on your words: one
+  click accepts, and the pick is saved for the channel.
+- **The ideas page is pictures only, so it can always be published as a link.** It carried the 49 styles' videos
+  (105 files for one idea), and Claude, which must look at every file it publishes, could refuse it. It now shows a
+  frame of each suggested style and one numbered picture of all the styles; you see a style move at the style,
+  voice and music step and in the storyboard.
+- **The final page holds one video at most, and says where the files are.** The published page keeps the final's
+  720p preview when it is under 15 MB, else its cover and a frame per beat. The takes are shown by their contact
+  sheets; the voiceover, the music and the upload copy stay on your computer, and the page and Claude give the
+  final video's exact path before you accept it.
 
 ## 0.14.1
 

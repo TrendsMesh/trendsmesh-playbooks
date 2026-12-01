@@ -72,6 +72,10 @@
         "pick": {
          "type": "boolean"
         },
+        "badge": {
+         "description": "the plugin's: words on the option in place of the agent's pick (the brand's text set)",
+         "type": "string"
+        },
         "square": {
          "type": "boolean"
         },
@@ -115,6 +119,10 @@
         },
         "pick": {
          "type": "boolean"
+        },
+        "badge": {
+         "description": "the plugin's: words on the option in place of the agent's pick (the brand's text set)",
+         "type": "string"
         },
         "square": {
          "type": "boolean"

@@ -37,7 +37,17 @@ def test_every_style_has_a_poster_and_a_loop_made_from_its_current_module_and_ca
             f"{s['styleId']}: its module or card changed since its preview was made; run node atlas/previews.mjs "
             "--browser <chrome> and commit the new files")
     assert sorted(p.name for p in PREVIEWS.iterdir()) == sorted(
-        [f"{s['order']:02d}_{s['styleId']}.{x}" for s in cards for x in ("jpg", "mp4")] + ["previews.json"])
+        [f"{s['order']:02d}_{s['styleId']}.{x}" for s in cards for x in ("jpg", "mp4")] + ["00_catalogue.jpg", "catalogue.json", "previews.json"])
+
+
+def test_the_catalogues_contact_sheet_is_made_from_the_current_posters():
+    """Issue #152: one picture of all 49 posters, numbered, for the published ideas page (atlas/previews.mjs)."""
+    sheet = json.loads((PREVIEWS / "catalogue.json").read_text(encoding="utf-8"))
+    posters = b"".join(atlas_prompt.preview_files(s)[0].read_bytes() for s in atlas_prompt.styles())
+    assert sheet["styles"] == len(atlas_prompt.styles())
+    assert sheet["posters_sha256"] == hashlib.sha256(posters).hexdigest(), (
+        "a poster changed since the contact sheet was made; run node atlas/previews.mjs --browser <chrome>")
+    assert (PREVIEWS / sheet["file"]).read_bytes()[:3] == b"\xff\xd8\xff"
 
 
 def test_the_hash_is_the_module_and_the_card():
@@ -312,37 +322,37 @@ def _styles_html(html):
     return html.split('id="sty-m1"', 1)[1].split('<details class="ovp-more"', 1)[0] if 'id="sty-m1"' in html else ""
 
 
-def test_the_proposals_stage_plays_the_suggested_styles_and_shows_every_style(animated):
+def test_the_proposals_stage_shows_a_frame_per_suggested_style_and_one_picture_of_every_style(animated):
+    """Issue #152: the published ideas page holds pictures only: one frame per suggested style, every other style's name
+    and description beside one contact sheet of the 49, a fixed part of the page."""
     from test_run_page_organic import _ask, _built, _html
     built = run_page.build(animated, _ask(animated, "proposals"))
     html, folder = _html(animated, built), animated.path / built["folder"]
     v = organic_proposals.style_value
-    for s in atlas_prompt.styles():                                   # every poster and loop is on the page
-        poster, loop = atlas_prompt.preview_files(s)
-        assert (folder / "assets" / "media" / "styles" / poster.name).read_bytes() == poster.read_bytes()
-        assert (folder / "assets" / "media" / "styles" / loop.name).is_file()
     block = _styles_html(html)
     suggested, other = block.split('class="small soft sty-other"', 1)
-    assert suggested.count("<video") == 3 and suggested.count(" autoplay") == 3 and " loop" in suggested
-    assert "assets/media/styles/40_editorial-collage.mp4" in suggested            # the channel's words, its card's loop
+    assert "<video" not in html and suggested.count("<img") == 3
+    assert "assets/media/styles/40_editorial-collage.jpg" in suggested            # the channel's words, its card's frame
     assert "paper cut-out collage, old engravings" in suggested and "Your channel’s style" in suggested
-    assert "assets/media/styles/14_halftone-comic.mp4" in suggested and "fits (14)" in suggested
+    assert "assets/media/styles/14_halftone-comic.jpg" in suggested and "fits (14)" in suggested
     values = re.findall(r'name="ovp-s-m1" value="([^"]+)"', html)
     assert values == ["channel", v(14), v(7)]                                     # the suggested ones, as radios
     # the list: every other style, filled by the style catalogue's script (issue #129), saving nothing while empty
     assert "data-or" in other and set(json.loads(unescape(re.search(r'data-taken="([^"]*)"', other).group(1)))) \
         == {"channel", v(14), v(7)}
     assert re.findall(r'<option value="([^"]*)"', other) == [""]
-    assert html.count('<div class="sty-slot"') == 1                               # the gallery, once
-    slot = re.search(r'<div class="sty-slot"[^>]*>', html).group(0)
-    assert "data-path" not in slot                                                 # no radios in it
-    assert html.index(slot) < html.index(static.served("styles.js"))
+    assert html.count("data-names") == 1 and html.count(static.served("style-catalogue.jpg")) == 2     # the link, the img
+    assert html.index("data-names") < html.index(static.served("styles.js"))
     offer = _built(animated, built)["offer"]["proposals"]["styles"]
     assert set(offer["values"]) == {"channel"} | {v(s["order"]) for s in atlas_prompt.styles()}
     assert offer["defaults"] == {"m1": "channel"}
-    listed = {f["as"] for f in page.files(folder)}                     # what the Artifact tool publishes, in its limits
-    assert {f"assets/media/styles/{p.name}" for s in atlas_prompt.styles() for p in atlas_prompt.preview_files(s)} \
-        <= listed
+    listed = sorted(f["as"] for f in page.files(folder))
+    assert not [f for f in listed if f.endswith((".mp4", ".wav", ".mp3"))]
+    assert [f for f in listed if f.startswith("assets/media/styles/")] == [
+        f"assets/media/styles/{x}.jpg" for x in ("07_paper-layers", "14_halftone-comic", "40_editorial-collage")]
+    fixed = {f["as"] for f in page.summary(page.files(folder))["fixed"]}
+    assert static.served("style-catalogue.jpg") in fixed                          # checked against the plugin's copy
+    assert len(listed) < 20
 
 
 def test_the_gallery_is_drawn_once_for_every_idea(animated):
@@ -357,7 +367,7 @@ def test_the_gallery_is_drawn_once_for_every_idea(animated):
                        "styles": _styles(*styles)}
     plan_tests._checked(animated, "proposals_v02.json", data)
     html = _html(animated, run_page.build(animated, _ask(animated, "proposals")))
-    assert html.count('<div class="sty-slot"') == 1 and atlas_prompt.styles()[5]["description"] not in html
+    assert html.count("data-names") == 1 and atlas_prompt.styles()[5]["description"] not in html
     assert html.count("<select data-detail=") == 2 and html.count('sty-picker" id="sty-m') == 2
 
 

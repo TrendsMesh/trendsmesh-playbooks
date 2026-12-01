@@ -193,3 +193,31 @@ def test_an_ideas_words_on_free_hold_no_stage_and_no_count():
     assert _fields(out) == ["m1.why", "m1.beats[1]"]
     assert "lifecycle stage" in out[0].what and "Free" in out[0].what
     assert "count" in out[1].what and "source" in out[1].todo
+
+
+@pytest.mark.parametrize("text", [
+    "this hook is still early, catch it now", "viral right now", "a viral dance", "It went viral last week",
+    "jeszcze wcześnie", "Trend jest jeszcze wcześnie, łap go", "The trend is early", "an early trend", "We're early on this one",
+    "get in early", "in its early stage", "early in its run", "early days for this format", "it is peaking", "The format has peaked",
+    "catch it before it peaks", "the sound is near its peak", "a format that is on top right now, growing fastest",
+    "the fastest-growing format", "it's still early", "it’s still early", "wciąż wcześnie na ten format",
+    "we wczesnej fazie", "wczesny trend", "to wczesny etap", "viralowy hook", "hit viralem", "wiralowe nagranie",
+    "wirusowy film z TikToka", "u szczytu popularności", "jest na szczycie popularności", "szczytuje teraz",
+    "format osiągnął szczyt", "na topie", "najszybciej rosnący format", "Jeszcze wczes\u0301nie"])
+def test_a_stage_word_without_a_number_is_a_stage(text):
+    """Issue #170, the live check: early, viral, peaking and their Polish forms say how far along a trend is."""
+    assert organic_guesses.as_data(text) == "stage"
+
+
+@pytest.mark.parametrize("text", [
+    "early morning routine", "Wake up early", "It's early morning, the kettle is on", "Still early in the morning: coffee",
+    "5 things early risers do", "early bird breakfast", "Finish early on Friday", "early 2000s makeup", "an early-stage startup founder",
+    "the early days of our shop", "how viral infections spread", "a viral load test", "an antiviral tea",
+    "I don't want to go viral", "How to go viral without dancing", "peak season prices", "the mountain's peak",
+    "Peaky hat", "Wstaję wcześnie rano", "jeszcze wcześnie rano, kawa", "wczesny poranek", "za wcześnie na obiad",
+    "infekcja wirusowa", "wirusowe zapalenie gardła", "na szczycie góry", "u szczytu schodów", "zdobywam szczyt", "osiągnął szczyt po sześciu godzinach", "this is early on in my career",
+    "It's early on a Monday and the gym is empty",
+    "Nakładam puder na top", "a surprise on top of the cake", "plants grow faster in water"])
+def test_an_everyday_word_is_no_stage(text):
+    """The other direction: the same words about a morning, an illness, a mountain or the viewer are fine."""
+    assert organic_guesses.as_data(text) is None

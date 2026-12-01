@@ -232,14 +232,16 @@ def test_week_page_matches_original_after_wording_table(tmp_path, capsys):
 
 @pytest.mark.private_data
 def test_on_free_a_week_ideas_words_hold_no_stage_and_no_count(tmp_path):
-    """Issue #170 item 1: the week check applies the guesses rule to each idea's title and why on Free only."""
+    """Issue #170 item 1: the week check applies the guesses rule to each idea's title, format and why on Free only."""
     from tm import evidence
 
     run = _week_run(tmp_path)
     data = exampleedu.week()
     data["slots"][0]["why"] = "rising, 300 creators, 2M views"
     data["reserves"][0]["title"] = "The 2M views quiz"
-    said = {"slots[0].why", "reserves[0].title"}
+    data["slots"][1]["format"] = "a format that is on top right now, growing fastest"
+    data["reserves"][0]["format"] = "jeszcze wcześnie"
+    said = {"slots[0].why", "reserves[0].title", "slots[1].format", "reserves[0].format"}
     assert not said & set(p.field for p in _problems(run, data))
     s = state.load(run)
     s.evidence = evidence.GUESS

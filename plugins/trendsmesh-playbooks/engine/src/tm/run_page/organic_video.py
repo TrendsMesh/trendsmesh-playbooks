@@ -15,6 +15,11 @@ The stages and their data (the same data as the pages they replace, made by the 
     proposals   what to make (C2) and the week to approve (I2): `tm.run_page.organic_plan`, on the checked
     week        proposals and the checked week plan, written as `organic_pages.proposals` and `.week` write them
 
+The final page (`_final_page`: the delivery stage open or decided, and the page not `--local`) holds one video at most,
+the final's preview under 15 MB, and no sound (issue #152, `final_stills`): the takes and renders are shown by a still,
+the voiceover and a bigger final by where their file is, and the upload copy's exact path takes its download's place. A
+`--local` build, opened as a file, plays them all.
+
 An open stage's data is made at each build of the run page from the run's files (each video shown over 15 MB as its
 720p preview, made here when it is missing: `organic_pages.gate._with_previews`, issue #90), kept as the page's data
 file (`03_wip/gates/<page>_vNN.json`, `03_wip/pages/taste_vNN.json`) and recorded in the manifest as a build of that
@@ -51,7 +56,7 @@ from pathlib import Path
 from tm import (atlas_prompt, json_schema, kit as kits, manifest, organic_gates, organic_pages, page as pages, state,
                 stepchecks)
 from tm.organic_pages import choices, gate as gate_page, taste
-from tm.run_page import organic_plan, static, styles as style_previews
+from tm.run_page import final_stills, organic_plan, static, styles as style_previews
 from tm.run_page.context import Context
 from tm.run_page.template import E, media_tag, register_block
 from tm.run_page.words import tx
@@ -68,7 +73,7 @@ PLATFORMS = gate_page.PLATFORMS
 # page's: `run_page.organic_video.stage.<each check-in, card>` (`stage_keys()`).
 GATE_UI = ("accept", "redo", "drop", "agent_pick", "accept_rest", "note_label", "download", "make_thumbnail",
            "frame_note", "frame_open", "frames", "frame_line", "frame_overlay", "frame_scene", "sum_accepted",
-           "sum_redo", "sum_dropped", "sum_open", "blocked")
+           "sum_redo", "sum_dropped", "sum_open", "blocked", "cap_beat", "path_final", "path_upload", "path_file")
 SHARED_UI = ("decision", "post_to", "post_note", "copy", "copied", "saved_check", "download_failed")
 KIT_UI = ("posting_kit", "you_post", "at_posting", "paste", "title", "description_hashtags", "tags", "cover",
           "ai_label", "sound", "product", "search_phrase", "search_check")
@@ -304,6 +309,62 @@ def _published_folder(run: RunFolder) -> str:
 
 # --- the check-in pages: images, video, final edit -----------------------------------------------
 
+def _final_page(ctx: Context) -> bool:
+    """The page the final is decided on, or was, and which is published (issue #152)."""
+    from tm import run_page
+    return not ctx.local and ("final_edit" in run_page.asks(ctx.run)
+                              or any(d.get("checkin") == "final_edit" for d in state.load(ctx.run).decisions))
+
+
+def _where(run: RunFolder, rel: str) -> str:
+    """A run file's exact path on this computer."""
+    return str((run.path / rel).resolve())
+
+
+def _pictures(ctx: Context, data: dict) -> None:
+    """The final page's data with one video, the final's, and no sound: every other video as its still, a sound by
+    where its file is (`paths`, the words and the exact path), and the video's download by its path."""
+    run = ctx.run
+    entries = (data.get("plugin") or {}).get("items") or {}
+    for it in data["items"]:
+        files = (entries.get(it["id"]) or {}).get("files") or {}
+        final = it["id"] == "final"
+        paths = []
+        for entry in it.get("options") or []:
+            own = files.get(entry.get("id")) or entry["src"]
+            if final:
+                paths.append((_w(ctx, "gate.path_final"), _where(run, own)))
+            elif final_stills.is_video(entry["src"]) or final_stills.is_audio(entry["src"]):
+                paths.append((_w(ctx, "gate.path_file"), _where(run, own)))
+                entry["src"] = (final_stills.still(run, own) if final_stills.is_video(own) else None) or ""
+            if final_stills.is_video((entry.get("download") or {}).get("src")):
+                paths.append((_w(ctx, "gate.path_upload"), _where(run, entry.pop("download")["src"])))
+        shown = {e["src"] for e in it.get("options") or []}
+        if "refs" in it:        # a take's contact sheet is its option now
+            it["refs"] = [r for r in it["refs"] if r["src"] not in shown and not final_stills.is_video(r["src"])
+                          and not final_stills.is_audio(r["src"])]
+        if paths:
+            it["paths"] = [list(x) for x in paths]
+
+
+def _final_stills(ctx: Context, data: dict) -> None:
+    """A final still over 15 MB as its 720p preview: its cover and a frame per beat in its place."""
+    run = ctx.run
+    for it in data["items"]:
+        for entry in it.get("options") or []:
+            path = gate_page._resolve(run, entry["src"]) if entry["src"] else None
+            if not (final_stills.is_video(entry["src"]) and path.is_file()
+                    and path.stat().st_size > gate_page.VIDEO_MAX_BYTES):
+                continue
+            files = data["plugin"]["items"][it["id"]]["files"]
+            _, pack = _latest_pack(ctx) or ("", {})
+            frames = final_stills.beats(run, files.get(entry["id"]) or entry["src"], pack)
+            refs = it.setdefault("refs", [])
+            refs += [{"src": f, "caption": _w(ctx, "gate.cap_beat", n=n, at=f"{at:g}")}
+                     for n, (f, at) in enumerate(frames, 1)]
+            entry["src"] = refs[0]["src"] if refs else ""        # the cover, else the first beat
+
+
 def _gate_data(ctx: Context, page: str) -> dict:
     """The page's data made now, its large videos shown as their 720p previews, kept and recorded."""
     run = ctx.run
@@ -312,7 +373,12 @@ def _gate_data(ctx: Context, page: str) -> dict:
     problems = json_schema.problems(data, gate_page._schema(), name="page")
     if problems:
         raise Stop(f"The {page} stage's data is not in the page's shape ({'; '.join(problems[:5])}); {AGAIN}.")
+    published = page == organic_gates.DELIVERY and not ctx.local
+    if published:
+        _pictures(ctx, data)
     gate_page._with_previews(run, data)
+    if published:
+        _final_stills(ctx, data)
     big = [f"{src} ({gate_page._resolve(run, src).stat().st_size / 1e6:.1f} MB)"
            for src in dict.fromkeys(gate_page._shown_videos(data))
            if gate_page._resolve(run, src).is_file()
@@ -325,15 +391,18 @@ def _gate_data(ctx: Context, page: str) -> dict:
     extra = {"final": final, "final_sha256": stepchecks.sha256(run.path / final)} \
         if isinstance(final, str) and (run.path / final).is_file() else {}
     _keep(ctx, gate_page.DATA, page, data, **extra)
+    if published and extra:
+        ctx.chat.append(f"(say in chat before the question where the video is on the user's computer: "
+                        f"{_where(run, final)})")
     return data
 
 
 def _media_of(ctx: Context, entry: dict, words: dict) -> dict | None:
     served = _put(ctx, entry.get("src"))
-    if served is None:
+    if served is None and entry.get("src") != "":      # "": only where its file is (the final page, issue #152)
         return None
     out = {"id": str(entry.get("id") or ""), "src": served, "caption": entry.get("caption") or "",
-           "pick": bool(entry.get("pick")), "square": bool(entry.get("square"))}
+           "pick": bool(entry.get("pick")), "square": bool(entry.get("square")), "badge": entry.get("badge") or ""}
     d = entry.get("download")
     if isinstance(d, dict) and (href := _put(ctx, d.get("src"))):
         out["download"] = {"href": href, "name": d.get("filename") or Path(href).name,
@@ -390,6 +459,7 @@ def _gate(ctx: Context, checkin: str) -> list[dict]:
         picks.update(o["id"] for o in options)
         items.append({"id": iid, "proposal": it.get("proposal") or "", "label": it.get("label") or iid,
                       "question": it.get("question") or "", "options": options, "refs": refs, "frames": frames,
+                      "paths": it.get("paths") or [],
                       "kit": _kit(iid, kit, ctx) if kit else None})
     offer = {"actions": {"type": "each", "keys": keys, "values": list(ACTIONS)},
              "choices": {"type": "each", "keys": [i["id"] for i in items if i["options"]], "values": sorted(picks)},
@@ -404,9 +474,15 @@ def _gate(ctx: Context, checkin: str) -> list[dict]:
                       "assets": _first(ctx), "offer": offer}]
 
 
-def _shown(ctx: Context, rel: str) -> str | None:
+def _shown(ctx: Context, rel: str, *, final: bool = False) -> str | None:
     """A decided file as the page shows it: a video by its 720p preview when it has one; None for a video still
-    over 15 MB (it is not copied onto the page)."""
+    over 15 MB (it is not copied onto the page). On the final page a video but the
+    `final` is its still, and a sound none."""
+    if _final_page(ctx):      # issue #152: one video on the final page, the final's
+        if final_stills.is_audio(rel):
+            return None
+        if final_stills.is_video(rel) and not final:
+            return final_stills.still(ctx.run, rel)
     if not rel.lower().endswith(gate_page.VIDEO):
         return rel
     shown = organic_gates._preview(ctx.run, rel)
@@ -430,14 +506,17 @@ def _gate_settled(ctx: Context, checkin: str) -> list[dict]:
         action = row.get("action")
         chips = [{"text": _w(ctx, "gate." + action) if action in ACTIONS else _w(ctx, "page.undecided"),
                   "style": "ok" if action == "accept" else "warn" if action == "redo" else ""}]
+        final = checkin == "final_edit" and iid == "final"
         media = [{"src": served, "caption": str(labels.get(iid) or ""), "file": row["file"]}] \
-            if isinstance(row.get("file"), str) and (served := _put(ctx, _shown(ctx, row["file"]))) else []
+            if isinstance(row.get("file"), str) and (served := _put(ctx, _shown(ctx, row["file"], final=final))) else []
         # the item's label, never the file's name (issue #132): the file is in the stage's Technical details
         lines = [row["note"]] if row.get("note") else []
         lines += [f"{k}: {v}" for k, v in (row.get("frame_notes") or {}).items()]
         if row.get("platforms"):
             lines.append(_w(ctx, "page.rec_platforms", item=labels.get(iid) or iid,
                             platforms=", ".join(dict(PLATFORMS).get(p, p) for p in row["platforms"])))
+        if final and not ctx.local and final_stills.is_video(row.get("file")):
+            lines.append(f"{_w(ctx, 'gate.path_final')} {_where(ctx.run, row['file'])}")
         cards.append({"title": str(labels.get(iid) or iid), "chips": chips, "lines": lines, "media": media})
     if not cards:
         return []
@@ -722,13 +801,14 @@ def _dl(d: dict | None, w: dict) -> str:
 
 
 def _option_html(it: dict, o: dict, w: dict, live: bool, ref: bool = False) -> str:
-    pick = f'<span class="pill pink">{E(w["agent_pick"])}</span>' if o.get("pick") else ""
+    badge = o.get("badge") or (w["agent_pick"] if o.get("pick") else "")     # the brand's text set says so (#165)
+    pick = f'<span class="pill pink">{E(badge)}</span>' if badge else ""
     checked = o.get("pick") or (len(it["options"]) == 1 and not any(x.get("pick") for x in it["options"]))
     radio = (f'<input type="radio" name="ovc-{E(it["id"])}" value="{E(o["id"])}" data-detail="{_path("choices", it["id"])}"'
              f'{" checked" if checked else ""} disabled>') if live and not ref else ""
     tag = "div" if ref or not live else "label"
     return (f'<{tag} class="ov-opt{" ov-ref" if ref else ""}{" sq" if o.get("square") else ""}">{radio}'
-            f'{media_tag(o["src"], o.get("caption") or "")}{pick}<span class="small">{E(o.get("caption") or "")}</span>'
+            f'{media_tag(o["src"], o.get("caption") or "") if o["src"] else ""}{pick}<span class="small">{E(o.get("caption") or "")}</span>'
             f'{_dl(o.get("download"), w)}</{tag}>')
 
 
@@ -782,6 +862,7 @@ def _items(b: dict, ds, lang: str, live: bool) -> str:
         parts = [f'<p class="small soft">{E(it["proposal"])}</p><h3>{E(it["label"])}</h3>',
                  f'<p>{E(it["question"])}</p>' if it["question"] else "",
                  f'<div class="ov-opts" role="radiogroup" aria-label="{E(it["label"])}">{opts}</div>']
+        parts += [f'<p class="small soft ov-path">{E(label)} <code>{E(path)}</code></p>' for label, path in it["paths"]]
         if it["frames"]:
             parts.append(_frames_html(it, w, live))
         if live:
@@ -882,6 +963,7 @@ CSS = """
 border-radius:12px;padding:6px;background:var(--cream);cursor:pointer}.ov-opt:has(input:checked){border-color:var(--ink);
 background:var(--yellow)}.ov-opt.ov-ref{border-style:dashed;cursor:default}.ov-opt input{accent-color:var(--pink)}
 .ov-opt img,.ov-opt video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:8px;background:var(--ink);display:block}
+.ov-path code{overflow-wrap:anywhere;user-select:all}
 .ov-opt.sq img,.ov-opt.sq video{aspect-ratio:1/1}.ov-opt audio{width:100%}
 .ov-frames{display:grid;gap:12px;margin:0;padding:0;list-style:none}.ov-frame{display:grid;grid-template-columns:minmax(0,200px) 1fr;
 gap:12px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:10px}.ov-frame img{width:100%;

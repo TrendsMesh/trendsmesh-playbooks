@@ -11,7 +11,7 @@ finishing passes, motion, how it explains, its sound, what to avoid), the shared
 the page runtime in `lib/`, one short reference animation per style in `styles/`, the build prompt's parts in
 `prompt/`, and per style a **preview** in `previews/`: a poster from its key-number moment and a 4 s muted loop,
 made once by `atlas/previews.mjs` from the style's own reference animation (a test fails when a style changed
-since its preview was made). `data/styles/README.md` says how the pieces fit and how to add a style. It replaced a
+since its preview was made), and `00_catalogue.jpg`, every poster with its number in one picture. `data/styles/README.md` says how the pieces fit and how to add a style. It replaced a
 third-party catalogue whose licence did not allow shipping it.
 
 ## The pick: 2 to 3 styles, seen moving
@@ -33,8 +33,10 @@ The user picks a look by seeing it. `tm organic atlas-styles --channel <channel>
    goes **last** (`reason: rejected`).
 
 Pick 2 to 3 from the head of that list, the channel's own counting as one of them, each with a one-line why,
-your pick first. The pages show them as **playing loops** with their names and your why, then **all the styles
-grouped by family** (posters; a loop plays on a click), where the user may pick any other style instead. The
+your pick first. The style, voice and music page (D2) shows them as **playing loops** with their names and your
+why, then **all the styles grouped by family** (posters; a loop plays on a click), where the user may pick any
+other style instead. The ideas page (C2) shows a frame of each, then every style's name and description beside
+one numbered picture of all of them, so that it holds no video (issue #152). The
 pick goes into the pack's `taste.style` as `<number> <name>` (for example `14 Halftone Comic`). Never a picture
 from the web: the previews are the styles' own reference animations, and the storyboard (F1) stays the real check
 of the look on the user's topic, where a style that does not fit is changed for free.

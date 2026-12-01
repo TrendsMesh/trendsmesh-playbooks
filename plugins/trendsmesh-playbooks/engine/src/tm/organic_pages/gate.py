@@ -362,7 +362,8 @@ def render(data: dict, put) -> str:
         opts = []
         for o in it.get("options", []):
             rel = put(o["src"])
-            badge = "<span class=pick>Agent’s pick</span>" if o.get("pick") else ""
+            badge = (f'<span class="pick">{esc(o["badge"])}</span>' if o.get("badge") else
+                     "<span class=pick>Agent’s pick</span>" if o.get("pick") else "")
             opts.append(f'<label class="opt"><input type="radio" name="o-{iid}" value="{esc(o["id"])}"><span class="card">{media_tag(rel, o.get("caption",""), o.get("square", False))}'
                         f'{badge}<span class="cap">{esc(o.get("caption",""))}</span>{dl_button(put, o.get("download"))}</span></label>')
         refs = "".join(f'<div class="opt ref"><span class="card">{media_tag(put(r["src"]), r.get("caption",""), r.get("square", False))}<span class="cap">{esc(r.get("caption",""))}</span>{dl_button(put, r.get("download"))}</span></div>' for r in it.get("refs", []))

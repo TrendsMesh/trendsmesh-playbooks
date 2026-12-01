@@ -268,7 +268,7 @@ strings:
       styles_suggested: proponowany wyżej
       styles_play: Odtwórz
       # issue 129: on the ideas page the gallery is shown once, under the ideas; each idea names its style in a list
-      styles_browse: Kliknij plakat, aby zobaczyć ruch. Aby użyć stylu w pomyśle, wybierz go z listy przy tym pomyśle.
+      styles_sheet: "Numer na obrazku to numer stylu. Aby użyć stylu w pomyśle, wybierz go z listy przy tym pomyśle."
       styles_other: "Albo inny z naszych stylów (wszystkie są pod pomysłami):"
       styles_choose: Wybierz styl…
       risk_from: "Największe ryzyko: {risk}, w {production} ({weight})"
@@ -337,6 +337,8 @@ strings:
       q_motion: "Obejrzyj render: obrazy, tekst i tempo. Zaakceptuj ten, z którego powstanie wideo; przy „Popraw” napisz, co zmienić."
       label_text_set: Zestaw napisów
       q_text_set: "Którego zestawu napisów mają używać filmy tego kanału? Każdy jest narysowany na Twoich słowach. Wybierz jeden: zapiszemy go dla kanału i użyje go każdy następny film (możesz go zmienić w każdej chwili)."
+      q_text_set_brand: "Dla filmów tego kanału zaznaczony jest zestaw Twojej marki. Każdy zestaw jest narysowany na Twoich słowach: zaakceptuj go albo wybierz inny. Zapiszemy wybór dla kanału i użyje go każdy następny film (możesz go zmienić w każdej chwili)."
+      brand_set: "zestaw Twojej marki"
       cap_final: Gotowy film {version}
       cap_cover: Okładka
       cap_packshot: Zdjęcie produktu
@@ -346,6 +348,10 @@ strings:
       cap_text_style: "Napisy i nakładki tak, jak narysuje je montaż: zaakceptuj albo napisz, co zmienić"
       cap_text_set: "Zestaw napisów {look}, tak jak narysuje go montaż: wybierz jeden albo napisz, co zmienić"
       cap_contact: Arkusz kontroli jakości {take}
+      cap_beat: "Ujęcie {n}, {at} s"
+      path_final: "Film na Twoim komputerze:"
+      path_upload: "Kopia do wrzucenia:"
+      path_file: "Na Twoim komputerze, nie na tej stronie:"
       dl_video: wideo (1080p)
       dl_cover: okładkę
       cover_file: okladka

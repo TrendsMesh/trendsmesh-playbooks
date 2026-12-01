@@ -147,7 +147,9 @@ once, after the user said yes to its cost and the pack was re-planned with its l
 check-in is asked again with the new images, and F1 is closed after the user's answer. The same card shows **the text
 style** on the first frame (the still beside every item, or the PNG in chat): the captions at the
 bottom and the overlays at the top, as the edit will draw them. With the channel's saved text set it
-is that set, said by name and not asked again (it can be changed any time); the first time, the three
+is that set, said by name and not asked again (it can be changed any time). When only the brand has a
+saved set, the stage's own "Text set" item shows it first, picked and marked "your brand's set", with two
+others beside it: one click accepts. The first time with neither, the three
 sets that fit the channel side by side, as the stage's own "Text set" item: one click picks one, which
 every later video uses, or say what to change (a change is drawn and shown again, free; `flow.md#f1`).
 
@@ -161,8 +163,9 @@ video is never regenerated without the user's word, and a redo runs once the pac
 with its cost and the user said yes (`flow.md#paying-for-a-redo`). F2 stays open after a redo, as F1
 does.
 
-**Accept the final edit** (`final_edit`, after G4). The run page's link (the delivery stage), then in chat: the
-final video (its length, its loudness), the cover and its words, the posting kit per platform
+**Accept the final edit** (`final_edit`, after G4). The run page's link (the delivery stage), then in chat: **the
+final MP4's exact path on their computer, whole** (the build's `chat_answers` end with it; the page shows it
+too), the final video (its length, its loudness), the cover and its words, the posting kit per platform
 (line 1, the hashtags, the AI label, the trending sound or the business alternative), the platform
 ticks and the YouTube-thumbnail tick, and every step that made it, with the picks and what was
 decided by rule. How to decide: Accept, Redo with a note, or Drop per item, the platforms ticked;
@@ -222,7 +225,7 @@ names (FLOWS.md section J; the plugin's words after it):
 | `script` (Hands-off) | delivered | the page version and the script file |
 | `script_draft` (Hands-off) | the pack's script as drafted (logged) | the pack version and its line count |
 | `taste` (Hands-off) | the profile's saved picks, else your pick, logged with the reason | the picks and why (the pack's `taste.why`) |
-| `images` (Just the big calls, Hands-off) | the rubric's pick; one automatic redo per item; the suggested text style | each item's pick and its reason against the rubric (`tm organic pick`); the text style approved by rule (`tm organic text approve --by rule`): the channel's saved set, else the first of the three suggested, saved for the channel (`tm brand text-style save`) |
+| `images` (Just the big calls, Hands-off) | the rubric's pick; one automatic redo per item; the suggested text style | each item's pick and its reason against the rubric (`tm organic pick`); the text style approved by rule (`tm organic text approve --by rule`): the channel's saved set, else the brand's, saved for the channel, else the first of the three suggested, saved for the channel (`tm brand text-style save`) |
 | `video` (Just the big calls, Hands-off) | the rubric's pick; a take that fails QA goes to the user (`fails_qa`) | each take's pick with its QA, or the findings that failed it |
 | `final_edit` (Hands-off) | delivered on the delivery page with every step | the page version and the final file |
 

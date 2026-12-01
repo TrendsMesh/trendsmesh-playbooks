@@ -1,13 +1,15 @@
-"""Our animation styles on the run page (issue #116): the 2 to 3 suggested styles as playing loops, each with its name
-and the agent's one-line why, then a gallery of every style grouped by family (posters; a loop plays on a click),
-where picking a style works as picking a suggested one. Shown at the proposals (C2, `organic_plan`) and the style,
-voice and music (D2, `organic_video`) check-ins.
+"""Our animation styles on the run page (issue #116). At the proposals (C2, `organic_plan`) the page holds pictures only,
+so an agent can look at every file before it publishes it (issue #152): a frame of each of the 2 to 3 suggested styles,
+with its name and the agent's one-line why, then every other style's name and description beside one contact sheet of the
+49. At the style, voice and music (D2, `organic_video`) the suggested styles are playing loops, then a gallery of every
+style grouped by family (posters; a loop plays on a click), where picking a style works as picking a suggested one.
 
-    media(ctx, card)                         the style's poster and loop on the page: {"poster", "loop"}
-    gallery(ctx)                             every style by family, each with its poster and loop
+    frame(ctx, card)                         the style's poster on the page: {"poster"} (C2)
+    media(ctx, card)                         the style's poster and loop on the page: {"poster", "loop"} (D2)
+    gallery(ctx)                             every style by family, each with its poster and loop (D2)
     suggested_html(...)                      the suggested styles, saving through the shared script's `data-detail`
     gallery_html(...)                        the gallery with a radio per style (D2: one picker on the page)
-    browse_html(...), other_html(...)        the gallery drawn once and each picker's list of the others (C2, #129)
+    sheet_html(...), other_html(...)         the contact sheet and the names once, each picker's list of the others (C2)
     HEAD, TAIL                               the stylesheet and the script, once per page (tm.run_page.static)
 
 The 49 styles are the page's fixed style catalogue (issue #129 part 3): `catalogue_js()` is `assets/static/styles-
@@ -18,8 +20,9 @@ file a fetch() of its own folder's files. It is loaded after the blocks it draws
 own script, which then finds every input.
 
 The previews are the library's (`data/styles/previews/`, made by atlas/previews.mjs), copied into the page's folder
-(`assets/media/styles/`) once per build: a page reads only its own files. Every style's poster and loop are copied
-(about 10 MB), since any of them can be played and picked.
+(`assets/media/styles/`) once per build: a page reads only its own files. At D2 every style's poster and loop are copied
+(about 10 MB), since any of them can be played and picked; at C2 only the suggested styles' posters, and the contact
+sheet is a fixed part of the page (`static`).
 """
 
 from __future__ import annotations
@@ -33,7 +36,7 @@ from tm.run_page.context import Context
 from tm.run_page.template import E
 
 FOLDER = "assets/media/styles"
-KEYS = tuple(f"organic.proposals.styles_{k}" for k in ("all", "hint", "suggested", "play", "browse", "other", "choose"))
+KEYS = tuple(f"organic.proposals.styles_{k}" for k in ("all", "hint", "suggested", "play", "sheet", "other", "choose"))
 
 
 def media(ctx: Context, card: dict) -> dict:
@@ -49,6 +52,17 @@ def media(ctx: Context, card: dict) -> dict:
                 shutil.copyfile(path, target)
         kept[card["styleId"]] = out
     return kept[card["styleId"]]
+
+
+def frame(ctx: Context, card: dict) -> dict:
+    """The style's poster alone, copied into the page's folder (issue #152: no loop on the ideas page)."""
+    poster, _ = atlas_prompt.preview_files(card)
+    served = f"{FOLDER}/{poster.name}"
+    if ctx.folder is not None and poster.is_file():
+        target = ctx.folder / served
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(poster, target)
+    return {"poster": served}
 
 
 def value(card: dict) -> str:
@@ -98,11 +112,13 @@ def _data(value: object) -> str:
 
 
 def suggested_html(name: str, path: str, options: list[dict], picked: str | None) -> str:
-    """The suggested styles, each a radio with its loop playing (when it is one of ours), its name and its why.
+    """The suggested styles, each a radio with its loop playing (its frame when it has no loop; neither when it is not
+    one of ours), its name and its why.
     `options`: `[{"value", "name", "words", "poster"?, "loop"?}]`."""
     cards = []
     for o in options:
-        clip = loop_tag(o["loop"], o.get("poster") or "", o["name"]) if o.get("loop") else ""
+        clip = loop_tag(o["loop"], o.get("poster") or "", o["name"]) if o.get("loop") else (
+            f'<img src="{E(o["poster"])}" alt="{E(o["name"])}" loading="lazy">' if o.get("poster") else "")
         cards.append(f'<label class="sty-card">{_radio(name, path, o["value"], picked)}{clip}'
                      f'<span><b>{E(o["name"])}</b> {E(o.get("words") or "")}</span></label>')
     return f'<div class="sty-pick" role="radiogroup">{"".join(cards)}</div>'
@@ -119,16 +135,18 @@ def gallery_html(name: str, path: str, picked: str | None, words: dict, *,
             f'data-taken="{_data(sorted(taken))}" data-ids="{_data(ids or {})}" data-words="{_data(w)}"></div>')
 
 
-def browse_html(words: dict) -> str:
-    """Where the catalogue draws the gallery once, for a page of several pickers (the proposals, issue #129): every
-    style by family, its poster playing its loop on a click, with no radio; each picker names its style in
-    `other_html`'s list."""
-    w = {k: words[k] for k in ("all", "browse", "play")}
-    return f'<div class="sty-slot" data-words="{_data(w)}"></div>'
+def sheet_html(words: dict) -> str:
+    """Every style once, for a page of several pickers (the proposals, issues #129 and #152): the contact sheet of the
+    49, its numbers the styles', then where the catalogue's script lists each style's name and description by family.
+    No radio: each picker names its style in `other_html`'s list."""
+    src = static.served("style-catalogue.jpg")
+    return (f'<details class="sty-all"><summary>{E(words["all"])}</summary><p class="small soft">{E(words["sheet"])}</p>'
+            f'<a href="{src}" target="_blank" rel="noopener"><img class="sty-sheet" src="{src}" alt="{E(words["all"])}" '
+            'loading="lazy"></a><div class="sty-slot" data-names></div></details>')
 
 
 def other_html(path: str, picked: str | None, words: dict, *, taken: set[str] = frozenset()) -> str:
-    """A picker's "another style" list, pointing at the gallery drawn once (`browse_html`): the catalogue fills it
+    """A picker's "another style" list, pointing at the styles shown once (`sheet_html`): the catalogue fills it
     with every style by family but the suggested ones (`taken`). It saves on the same `data-detail` path as the
     suggested radios, and nothing while nothing is chosen in it (`data-or`), so a ticked suggested style stays the
     pick."""
@@ -141,9 +159,11 @@ CSS = """
 .sty-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:10px}
 .sty-card,.sty-tile{display:grid;gap:6px;align-content:start;border:2px solid var(--line);border-radius:12px;padding:6px;
 cursor:pointer;min-width:0}.sty-card:has(input:checked),.sty-tile:has(input:checked){border-color:var(--ink)}
-.sty-card video,.sty-tile img,.sty-tile video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:8px;
+.sty-card video,.sty-card img,.sty-tile img,.sty-tile video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:8px;
 background:var(--ink);display:block}.sty-all{margin-top:10px}.sty-all summary{cursor:pointer;font-weight:600}
 .sty-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(130px,100%),1fr));gap:8px}
+.sty-sheet{width:100%;height:auto;display:block;border-radius:8px}.sty-names{columns:2 260px;padding-left:18px}
+.sty-names li{break-inside:avoid;margin-bottom:4px}
 .sty-play{padding:0;border:0;background:none;cursor:pointer;display:block;width:100%}
 .media video.sty-loop,video.sty-loop{width:min(180px,100%);aspect-ratio:9/16;object-fit:cover;border-radius:8px;background:var(--ink);display:block}
 .sty-desc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -159,8 +179,8 @@ SCRIPT = r"""
   const C = window.TM_STYLES || [];
   const json = (s, d) => { try { return JSON.parse(s || ''); } catch (e) { return d; } };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  function tile(s, w, radio, mark, tag) {
-    const t = el(tag, 'sty-tile');
+  function tile(s, w, radio, mark) {
+    const t = el('label', 'sty-tile');
     if (radio) t.appendChild(radio);
     const b = el('button', 'sty-play'); b.type = 'button'; b.dataset.loop = s.loop; b.setAttribute('aria-label', w.play + ': ' + s.name);
     const img = el('img'); img.src = s.poster; img.alt = s.name; img.loading = 'lazy'; b.appendChild(img); t.appendChild(b);
@@ -170,22 +190,33 @@ SCRIPT = r"""
     t.appendChild(words);
     return t;
   }
+  function names(slot) {
+    const d = el('div');
+    C.forEach(g => {
+      d.appendChild(el('h4', null, g.family));
+      const ul = el('ul', 'sty-names small');
+      g.styles.forEach(s => { const li = el('li'); li.appendChild(el('b', null, s.name)); li.appendChild(document.createTextNode(' ')); li.appendChild(el('span', 'soft sty-desc', s.description)); ul.appendChild(li); });
+      d.appendChild(ul);
+    });
+    slot.replaceWith(d);
+  }
   function draw(slot) {
+    if ('names' in slot.dataset) { names(slot); return; }
     const w = json(slot.dataset.words, {}), path = slot.dataset.path, taken = new Set(json(slot.dataset.taken, []));
     const ids = json(slot.dataset.ids, {}), picked = slot.dataset.picked || '';
-    const d = el('details', path ? 'sty-all' : 'sty-all sty-once');
-    d.appendChild(el('summary', null, w.all)); d.appendChild(el('p', 'small soft', path ? w.hint : w.browse));
+    const d = el('details', 'sty-all');
+    d.appendChild(el('summary', null, w.all)); d.appendChild(el('p', 'small soft', w.hint));
     C.forEach(g => {
       d.appendChild(el('h4', null, g.family));
       const grid = el('div', 'sty-grid');
       g.styles.forEach(s => {
-        const mark = !!path && taken.has(s.value);
+        const mark = taken.has(s.value);
         let radio = null;
-        if (path && !mark) {
+        if (!mark) {
           radio = el('input'); radio.type = 'radio'; radio.name = slot.dataset.name; radio.value = ids[s.value] || s.value;
           radio.dataset.detail = path; radio.checked = radio.value === picked; radio.disabled = true;
         }
-        grid.appendChild(tile(s, w, radio, mark, path ? 'label' : 'div'));
+        grid.appendChild(tile(s, w, radio, mark));
       });
       d.appendChild(grid);
     });
@@ -234,6 +265,6 @@ TAIL = static.script("styles.js")     # after them: it draws their galleries and
 def words(lang: str) -> dict:
     """The gallery's words in the run page's language (organic.proposals.styles_*)."""
     from tm.run_page.words import tx
-    out = {k: tx(f"organic.proposals.styles_{k}", lang) for k in ("hint", "suggested", "play", "browse", "other",
+    out = {k: tx(f"organic.proposals.styles_{k}", lang) for k in ("hint", "suggested", "play", "sheet", "other",
                                                                    "choose")}
     return {**out, "all": tx("organic.proposals.styles_all", lang, n=len(atlas_prompt.styles()))}

@@ -10,7 +10,7 @@ import pytest
 
 from test_organic_edit import remotion  # noqa: F401  (tm render without Node)
 from test_organic_gates import _cli, _decide, _m5, _ready, no_downloads  # noqa: F401
-from tm import organic_edit, organic_gates, page, state, text_sets, trend_spool
+from tm import brand, organic_edit, organic_gates, page, state, text_sets, trend_spool
 from tm.stops import Stop
 
 LOOKS = ("outline", "native", "pop")
@@ -198,6 +198,189 @@ def test_a_dropped_or_undecided_text_set_saves_nothing(first, capsys):
     code, out = _decide(run, capsys, "gate_images", "--text", "03_wip/chat_gate.txt")
     assert code == 0, out
     assert out["text_set"] is None and text_sets.for_run(run) is None
+
+
+# --- the brand's set, when the channel has none of its own (the live check of 25 November) --------------
+
+STORE = {"schema": "brand/1", "kind": "brand", "brand": "Pet Store", "stands_for": "Calm pets at home.",
+         "tone": ["warm", "plain", "dry"], "off_limits": [], "off_limits_asked": True, "claims": [],
+         "competitors": [], "guide": {"source": "none", "where": ""}, "drafted_from": ["landing"],
+         "confirmed": None, "catalog": {"products": [{"name": "Fountain", "packshot": None, "problems": []}]}}
+
+
+def _brand_set(run, look="pill", accent="#1A237E"):
+    """The channel sells Pet Store, whose set an earlier Create an ad run saved; the channel has none."""
+    from exampleedu import PROFILE
+
+    ws = trend_spool.workspace_of(run)
+    brand.save(ws, STORE, run=None)
+    brand.save(ws, {**PROFILE, "store": "Pet Store", "product_role": "incidental"}, run=None)
+    text_sets.save(ws, "brand", "Pet Store", look=look, accent=accent, run=run, note="the ad's set")
+
+
+def _look(run, capsys, *more):
+    code, got = _cli(capsys, "organic", "text", "look", "--run", str(run.path), "--picture", "03_wip/host_v01_0.png",
+                     "--caption", "Sprawdzam, co rośnie", "--overlay", "Jak szukam", *more)
+    assert code == 0, got
+    return got
+
+
+def _organic(tmp_path, lang=None):
+    """An organic run at its images check-in, its host image made (no private data)."""
+    from test_run_page_organic import _new, _pack, _record, _to
+    from tm import config, organic_config
+
+    run = _new(tmp_path)
+    cfg = {**organic_config.defaults(), "channels": ["exampleedu"]}
+    if lang:
+        cfg["languages"] = {**cfg.get("languages", {}), "working": lang, "market": lang}
+    config.save(run, cfg)
+    _pack(run)
+    _record(run, "host", 1, ["host_v01_0.png", "host_v01_1.png"])
+    _to(run, "images")
+    return run
+
+
+def _item(run):
+    data = organic_gates.gate_json(run, "images")
+    return data, next((it for it in data["items"] if it["id"] == "text-set"), None)
+
+
+def test_a_look_with_only_the_brands_set_draws_it_and_two_others(tmp_path, remotion, capsys):  # noqa: F811
+    run = _organic(tmp_path)
+    _brand_set(run)
+    got = _look(run, capsys)
+    assert got["text_set_kind"] == "brand" and got["look"] == "pill"
+    assert [b["look"] for b in got["beside"]] == [x for x in text_sets.suggest_looks(text_sets.channel_type(run))
+                                                 if x != "pill"][:2]
+    assert run.latest("03_wip", "text_style", "json").name == got["style"].split("/")[1]   # the brand's: the latest
+    for b in got["beside"]:                               # the other sets in the brand's own colour
+        assert json.loads((run.path / b["style"]).read_text(encoding="utf-8"))["accent"] == "#1A237E"
+    assert "brand's set" in got["message"] and '"Text set"' in got["message"]
+
+
+def test_the_images_stage_offers_the_brands_set_first_and_picked(tmp_path, remotion, capsys):  # noqa: F811
+    run = _organic(tmp_path)
+    _brand_set(run)
+    got = _look(run, capsys)
+    data, item = _item(run)
+    assert [o["id"] for o in item["options"]] == ["pill", *[b["look"] for b in got["beside"]]]
+    assert [o.get("pick", False) for o in item["options"]] == [True, False, False]
+    assert item["options"][0]["src"] == got["still"]
+    pl = data["lang"] == "pl"
+    assert item["options"][0]["badge"] == ("zestaw Twojej marki" if pl else "your brand's set")
+    assert not any(o.get("badge") for o in item["options"][1:])
+    line = next(x for x in organic_gates.chat_answers(data) if "text-set: accept" in x)
+    assert f"pill ({item['options'][0]['badge']})" in line
+    host = next(it for it in data["items"] if it["id"] == "images-host")
+    assert not any(r["src"].startswith("03_wip/text_look") for r in host["refs"])   # shown once, as the item
+
+
+def test_the_family_set_of_an_animation_is_one_of_the_two_beside_the_brands(tmp_path, remotion, capsys):  # noqa: F811
+    run = _organic(tmp_path)
+    _brand_set(run)
+    from tm import manifest
+    item = run.path / "03_wip" / "m5"
+    item.mkdir(parents=True, exist_ok=True)
+    (item / "prompt_v01.txt").write_text("the build prompt", encoding="utf-8")
+    manifest.record(run, "03_wip/m5/prompt_v01.txt", "03_wip", "tm organic atlas-prompt",
+                    params={"style": "04 whiteboard", "storyboard": True, "animation": False, "layout": False})
+    got = _look(run, capsys, "--item", "m5")
+    assert [b["look"] for b in got["beside"]][0] == "marker" == got["family_look"] and len(got["beside"]) == 2
+    assert got["suggestion"]["style"] == got["beside"][0]["style"]
+    _, page_item = _item(run)
+    assert [o["id"] for o in page_item["options"]][:2] == ["pill", "marker"] and len(page_item["options"]) == 3
+
+
+def test_another_set_drawn_by_the_agent_never_pushes_the_brands_out(tmp_path, remotion, capsys):  # noqa: F811
+    """The agent adds `native` for a UGC channel after the three: the brand's set is still first, the newest two beside."""
+    run = _organic(tmp_path)
+    _brand_set(run)
+    got = _look(run, capsys)
+    more = [x for x in ("native", "karaoke", "quiet") if x not in {b["look"] for b in got["beside"]}]
+    for look in more:
+        assert _look(run, capsys, "--look", look)["beside"] == []          # a set asked for is drawn alone
+    _, item = _item(run)
+    assert item["options"][0]["id"] == "pill" and item["options"][0]["pick"] and len(item["options"]) == 3
+    assert [o["id"] for o in item["options"]][1:] == more[-2:]
+
+
+def test_the_brands_set_not_drawn_yet_is_no_item(tmp_path, remotion, capsys):  # noqa: F811
+    run = _organic(tmp_path)
+    _brand_set(run)
+    _look(run, capsys, "--look", "native")
+    assert _item(run)[1] is None
+
+
+def test_a_channels_own_set_still_has_no_item_and_draws_alone(tmp_path, remotion, capsys):  # noqa: F811
+    run = _organic(tmp_path)
+    _brand_set(run)
+    text_sets.save(trend_spool.workspace_of(run), "channel", "exampleedu", look="pop", run=run, note="pop")
+    got = _look(run, capsys)
+    assert got["text_set_kind"] == "channel" and got["look"] == "pop" and got["beside"] == []
+    assert _item(run)[1] is None
+
+
+def test_no_set_at_all_still_takes_the_three_the_agent_draws(tmp_path, remotion, capsys):  # noqa: F811
+    """The path with neither a channel's nor a brand's set is as it was: the default alone, three sets one call each,
+    the first drawn picked, no mark."""
+    run = _organic(tmp_path)
+    got = _look(run, capsys)
+    assert got["beside"] == [] and got["text_set"] is None and got["look"] == "outline"
+    assert _item(run)[1] is None                                       # one set drawn: the still beside each item
+    run = _organic(tmp_path / "two")
+    _draw(run, capsys, *LOOKS)
+    _, item = _item(run)
+    assert [o["id"] for o in item["options"]] == list(LOOKS) and item["options"][0]["pick"]
+    assert not any(o.get("badge") for o in item["options"])
+
+
+def test_the_question_says_the_brands_set_is_picked(tmp_path, remotion, capsys):  # noqa: F811
+    from tm import i18n
+
+    run = _organic(tmp_path)
+    _brand_set(run)
+    _look(run, capsys)
+    data, item = _item(run)
+    for lang in ("en", "pl"):
+        assert i18n.table(lang)["organic.gate.q_text_set_brand"] != i18n.table(lang)["organic.gate.q_text_set"]
+    assert item["question"] == i18n.table(data["lang"])["organic.gate.q_text_set_brand"]
+
+
+def test_one_click_accepts_the_brands_set_for_the_channel(tmp_path, remotion, capsys):  # noqa: F811
+    """Accept alone, no choice clicked: the brand's set is approved and saved for the channel, whose next video then
+    uses it without asking; the brand's own set is unchanged."""
+    from test_run_page_organic import _answered, _ask, _html
+    from tm import run_page
+    from tm.cli import main
+
+    run = _organic(tmp_path)
+    _brand_set(run)
+    got = _look(run, capsys)
+    now = _html(run, run_page.build(run, _ask(run, "images"))).split('<section class="decision"')[0]
+    assert now.count('name="ovc-text-set"') == 3
+    one = now.split('name="ovc-text-set"')[1]
+    assert 'value="pill"' in one and " checked" in one.split(">")[0]
+    assert ("your brand&#x27;s set" in one or "your brand's set" in one or "zestaw Twojej marki" in one)
+    _answered(run, "images", "images_v01", "accept", actions={"images-host": "accept", "text-set": "accept"},
+              choices={"images-host": "host_v01_0"})
+    assert main(["page", "decision", "images", "--run", str(run.path), "--record", "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert "text set is now pill" in out["message"]
+    ws = trend_spool.workspace_of(run)
+    saved = text_sets.latest(ws, "channel", "exampleedu")
+    assert saved["look"] == "pill" and saved["accent"] == "#1A237E"
+    assert organic_edit.approved_style(run)[0] == got["style"]
+    assert len(list((ws / "library/brands/pet-store").glob("text_style_v*.json"))) == 1
+    assert _look(run, capsys)["beside"] == []                          # the next one: the channel's own, not asked
+
+
+def test_tm_brand_text_style_show_says_the_set_is_the_brands(tmp_path, remotion, capsys):  # noqa: F811
+    run = _organic(tmp_path)
+    _brand_set(run)
+    code, out = _cli(capsys, "brand", "text-style", "show", "--run", str(run.path))
+    assert code == 0 and out["text_style"]["kind"] == "brand" and out["asks"] is True
+    assert "brand's" in out["message"] and "Text set" in out["message"]
 
 
 # --- the run page ---------------------------------------------------------------------------------------

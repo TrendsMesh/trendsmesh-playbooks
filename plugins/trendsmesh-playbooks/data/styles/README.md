@@ -12,7 +12,8 @@ lib/page.html     page template: {{TITLE}} {{FONTS_LINK}} {{CONFIG}} {{SCRIPTS}}
 styles/NN_<id>.js one reference animation per style card (10-14 s), the style guide Claude copies the rendering of
 prompt/*.md       the build prompt: build.md, then voiceover.md, then storyboard.md, animation.md or layout.md,
                   then card + code
-previews/         per style a poster JPG and a 4 s loop MP4 (atlas/previews.mjs), previews.json
+previews/         per style a poster JPG and a 4 s loop MP4 (atlas/previews.mjs), previews.json; 00_catalogue.jpg, all the posters
+                  numbered in one picture, and catalogue.json, the posters it was made from
 ```
 
 ## The page contract

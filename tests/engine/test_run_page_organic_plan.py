@@ -342,6 +342,77 @@ def test_the_settled_week_shows_each_day_read_only(week_run):
     assert 'data-detail="' not in html and "<select" not in html
 
 
+def test_the_approved_free_week_still_says_its_trends_are_guesses(tmp_path):
+    """Issue #170, the live check: the settled week stage keeps the banner, the Guess labels and where each idea's
+    trend was seen; a day shows the idea approved for it (a swapped-in reserve its own), a skipped day none."""
+    run = _free_week(tmp_path)
+    run_page.build(run, _ask(run, "week"))
+    _answer(run, "week", "week_v01", "approve", idea={"mon": "r1"}, output={"mon": "script"}, decision={"wed": "skip"})
+    run_page.record(run, "week")
+    settled = _html(run, run_page.build(run)).split('<section class="settled">')[1]
+    assert "These ideas are my guesses from what I could see" in settled
+    assert settled.count(">Guess<") == 1 and settled.count("With TrendsMesh") == 1
+    assert "POV opener 3" in settled and 'href="https://ads.tiktok.com/x3"' in settled
+    assert "Seen on TikTok Creative Center, 2026-11-13" in settled
+    assert "https://ads.tiktok.com/x1" not in settled and "https://ads.tiktok.com/x2" not in settled
+    assert 'data-detail="' not in settled and "<select" not in settled
+
+
+def test_the_approved_free_week_keeps_its_own_sources_after_fresh_guesses(tmp_path):
+    """The flexible day's fresh guesses reuse the ids (g1, ...): the approved week still shows the ones it was
+    approved on, kept in its decisions file."""
+    from tm import organic_guesses
+
+    run = _free_week(tmp_path)
+    run_page.build(run, _ask(run, "week"))
+    _answer(run, "week", "week_v01", "approve")
+    run_page.record(run, "week")
+    fresh = {"lang": "en", "guesses": [
+        {"id": f"g{n}", "kind": "topic_trend", "name": f"Something else {n}", "what": "another trend",
+         "source": "web_search", "url": f"https://example.com/new{n}", "seen_on": "2026-11-20", "quote": None}
+        for n in (1, 2, 3)]}
+    stepchecks.mark(run, organic_guesses.KEY, _checked(run, f"{organic_guesses.STEM}_v02.json", fresh))
+    settled = _html(run, run_page.build(run)).split('<section class="settled">')[1]
+    assert "POV opener 1" in settled and "https://ads.tiktok.com/x2" in settled
+    assert "Something else" not in settled and "https://example.com/new" not in settled
+    text = run.path / "03_wip" / "decisions_text_v01.txt"          # the user changes the week later, in chat
+    text.write_text("mon: ok; idea: r1\nwed: skip\napproved: yes\n", encoding="utf-8")
+    assert main(["organic", "decisions", "--run", str(run.path), "--page", "week", "--text", str(text), "--json"]) == 0
+    body = json.loads((run.path / "03_wip/decisions_week_v02.json").read_text(encoding="utf-8"))
+    assert body["guesses"]["r1"][0]["name"] == "POV opener 3"      # still the approved week's, not the fresh ones
+
+
+def test_a_free_week_approved_before_the_sources_were_kept_still_shows_them(tmp_path):
+    """A week decided on 0.14.1: its decisions file holds no guesses, so they are the run's while nothing newer was
+    checked; once fresh ones were, the idea's own trend name with the Guess label, and no source."""
+    from tm import organic_guesses
+
+    run = _free_week(tmp_path)
+    run_page.build(run, _ask(run, "week"))
+    _answer(run, "week", "week_v01", "approve")
+    run_page.record(run, "week")
+    path = run.path / "03_wip/decisions_week_v01.json"
+    body = json.loads(path.read_text(encoding="utf-8"))
+    assert list(body.pop("guesses")) == ["w1", "w2", "r1"]
+    path.write_text(json.dumps(body), encoding="utf-8")
+    settled = _html(run, run_page.build(run)).split('<section class="settled">')[1]
+    assert settled.count(">Guess<") == 2 and "https://ads.tiktok.com/x1" in settled
+    s = state.load(run)
+    s.checked[organic_guesses.KEY]["at"] = "2099-01-01T00:00:00+00:00"
+    state.save(run, s)
+    settled = _html(run, run_page.build(run)).split('<section class="settled">')[1]
+    assert settled.count(">Guess<") == 2 and "POV opener 1" in settled and "https://ads.tiktok.com/x1" not in settled
+
+
+def test_the_approved_paid_week_has_no_guess_labels(week_run):
+    run_page.build(week_run, _ask(week_run, "week"))
+    _answer(week_run, "week", "week_v01", "approve")
+    run_page.record(week_run, "week")
+    assert "guesses" not in json.loads((week_run.path / "03_wip/decisions_week_v01.json").read_text(encoding="utf-8"))
+    settled = _html(week_run, run_page.build(week_run)).split('<section class="settled">')[1]
+    assert "my guesses" not in settled and ">Guess<" not in settled and "With TrendsMesh" not in settled
+
+
 def test_every_word_the_plan_stages_read_is_in_both_tables():
     from tm import i18n
     en, pl = i18n.table("en"), i18n.table("pl")

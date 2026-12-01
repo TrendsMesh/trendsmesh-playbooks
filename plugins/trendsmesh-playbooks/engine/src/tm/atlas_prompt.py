@@ -108,6 +108,11 @@ def preview_files(s: dict) -> tuple[Path, Path]:
     return PREVIEWS / f"{stem}.jpg", PREVIEWS / f"{stem}.mp4"
 
 
+def catalogue_sheet() -> bytes:
+    """Every style's poster with its number, one picture (atlas/previews.mjs): the ideas page's (issue #152)."""
+    return (PREVIEWS / "00_catalogue.jpg").read_bytes()
+
+
 def preview_hash(s: dict) -> str:
     """What atlas/previews.mjs stores as a preview's `hash`: sha256 of the module's bytes and the card's compact JSON,
     16 hex digits. A style whose module or card changed no longer matches its preview."""

@@ -279,8 +279,9 @@ TrendsMesh; every later step (D1 on) is the same as on Paid.
    3 to 12 trends, each `{id: g1.., kind (hook_trend, topic_trend, format_trend, sound_trend), name,
    what, source (trending_tab, creative_center, ad_library, own_channel, web_search, own_knowledge),
    url, seen_on, quote}`. **Say where you saw it, never how far along it is:** no lifecycle stage
-   ("rising", "too late") and no count (creators, views, videos) except in `quote`, exactly as the
-   linked source shows it. Your own knowledge has no link and no number. Then `tm organic guesses
+   ("rising", "too late"), in words either ("still early", "viral right now", "at its peak", "on top
+   right now"; in Polish "jeszcze wcześnie", "viral", "u szczytu", "na topie"), and no count (creators,
+   views, videos) except in `quote`, exactly as the linked source shows it. Your own knowledge has no link and no number. Then `tm organic guesses
    check --run R --file 03_wip/guess_trends_v01.json --json`; exit 2 lists what to fix in the next
    `_vNN`. `tm done B2`, then `tm done B3` (nothing to pull on Free).
 4. **C1, the proposals:** as below, with these differences: each proposal's `trends[].id` is a guess
@@ -288,14 +289,16 @@ TrendsMesh; every later step (D1 on) is the same as on Paid.
    **Inspire** only (a Recreate needs two real videos repeating now, which only TrendsMesh gives),
    its weak link named; "why now" says where the trend was seen, never a stage or a number of yours.
    `tm organic proposals check` refuses picks and a Recreate on Free, and, as the guesses check does,
-   a lifecycle stage or a count (creators, views, a percentage) in a proposal's `title`, `why` or
-   `beats`: a number lives only in its guess's `quote`. The week check does the same for each idea's
-   `title` and `why`.
+   a lifecycle stage (also one said without a number, as "still early") or a count (creators, views, a
+   percentage) in a proposal's `title`, `why` or `beats`: a number lives only in its guess's `quote`. The
+   week check does the same for each idea's `title`, `format` and `why`. The same words about anything
+   but a trend are fine ("early morning routine").
 5. **C2, the ideas page** shows at the top that the ideas are guesses, each trend with a Guess label
    and where it was seen, and one "With TrendsMesh" box per idea: what TrendsMesh would show instead
    (creators, how early, two real videos to copy). Say the `notice` from `tm next` with the card. The
    week (I2) works the same way: the week stage of the run page has the same banner, a Guess label
-   with where each idea's trend was seen, and a "With TrendsMesh" box per idea; its flexible day needs fresh guesses (a new `guess_trends_vNN`,
+   with where each idea's trend was seen, and a "With TrendsMesh" box per idea, and keeps them once the
+   week is approved; its flexible day needs fresh guesses (a new `guess_trends_vNN`,
    checked) instead of fresh searches.
 
 <a id="b1"></a>
@@ -495,9 +498,11 @@ Read `rules.md` (OV2 to OV5, OV14) and `lessons.md` (lessons 3 to 5, 20, 21) fir
    type). Per idea the stage asks produce / maybe later / skip, the output, how involved (the three
    levels), the platforms, the taste answers and a note, with "Produce all" and a live count with the
    estimated cost. It also shows the look (a field the user may change), an animation's styles (each as a
-   playing loop with its name and its why, the channel's own style first and picked in advance, except for an
-   idea in another look, whose first suggested style is picked; then every
-   style by family, a loop playing on a click, any of them to pick instead), under the
+   frame with its name and its why, the channel's own style first and picked in advance, except for an
+   idea in another look, whose first suggested style is picked; then every style by family, its name
+   and description beside one picture of all 49, numbered, any of them to pick instead; the page holds
+   no video, so every file of it can be looked at before it is published, issue #152; the styles are
+   seen moving at D2 and in the storyboard), under the
    output what an AI video of the idea needs installed (size and time) when anything is missing, where
    the risk level comes from ("Highest risk: several characters, in AI footage (medium)"), and the video,
    the recipe, the risks, the cost and the trends behind it with their evidence videos. The build is C2's
@@ -590,8 +595,8 @@ and a series continues (brainrot part 2).
    day** (`weekly.per_week` slots on `weekly.days`, `day` as `mon` … `sun` or the handoff's `pon` … `niedz`,
    with `date`, `time`) and **at least one reserve** (an idea to swap in). Each idea (slot or reserve)
    has `id` (w1, w2 …, r1 …: letters, digits, `_` and `-`; it names its production run), `title`,
-   `format`, `why` (with numbers and their source; on Free where the trend was seen, never a stage or
-   a number), `trend` (its name, as the page shows it), `evidence` (a video link; none on Free: leave
+   `format` (what kind of video it is; on Free never a stage or a number), `why` (with numbers and
+   their source; on Free where the trend was seen, never a stage or a number), `trend` (its name, as the page shows it), `evidence` (a video link; none on Free: leave
    it out, and the page shows each guess with where it was seen), `output` (`video` or `script`), `seconds` (the video's planned length;
    needed for AI footage, a talking character and a video in sections), `images` (the pictures it
    plans; needed for stills with motion graphics, else one first frame per 15 s), `cost_script` (USD; a
@@ -1229,17 +1234,26 @@ Show a task list with the times (two images about 1 minute) and a one-line statu
      lines in the audience language. It writes `03_wip/text_style_vNN.json` and the still
      `03_wip/text_look_vNN.png`, which the images page shows beside every item (build the page after
      it; in chat, send the PNG).
-     - **The channel has a saved set** (`text_set` in the answer): it is drawn with its accent, the
-       brand's font and logo, and approved without asking again, `tm organic text approve --run R
-       --style 03_wip/text_style_vNN.json --by rule --note "the channel's saved text set" --json`;
-       the card says which set it is and that it can be changed any time. A video whose format
+     - **The channel has a saved set** (`text_set_kind: channel` in the answer): it is drawn with its
+       accent, the brand's font and logo, and approved without asking again, `tm organic text approve
+       --run R --style 03_wip/text_style_vNN.json --by rule --note "the channel's saved text set"
+       --json`; the card says which set it is and that it can be changed any time. A video whose format
        needs another one (a ranking, a quiz) draws it with `--look <set>` for that video only.
+     - **Only the brand has one** (`text_set_kind: brand`: the channel has none of its own; `beside`
+       in the answer names two others): the same call drew the brand's set and the two beside it, so
+       draw nothing more and **approve nothing yourself**. The images stage has its **Text set** item
+       (issue #165) with the brand's set first, picked and marked "your brand's set": accepting it is
+       one click, or they pick another. Recording the stage approves the pick and saves it for the
+       channel, as the first time below. By rule (Just the big calls, Hands-off): the brand's set,
+       approved `--by rule --note "the brand's saved text set"` and saved for the channel with
+       `tm brand text-style save`.
      - **An animation** (the picture in its `03_wip/<item>/` folder): when the set is not the one
        its style's family fits (Hand-drawn, Painterly, Paper and craft, Illustration: `marker`;
        the explainer, data, UI, print and design families: `block`; Retro: `pop`; Dimensional,
        Light and imaging, Cosmic: `outline`), the answer's `suggestion` is that set, drawn too.
-       Show both and say what the answer says ("The channel's set is outline; for a Hand-drawn
-       style, marker fits better."). The saved set stays; their pick for this video is drawn
+       With only the brand's set (above) it is one of the two beside it. Else show both and say what
+       the answer says ("The channel's set is outline; for a Hand-drawn style, marker fits better.").
+       The saved set stays; their pick for this video is drawn
        again with `--look`. When the frames list puts `overlay` text on a panel, the animation
        draws its own headings: the top overlay is off (`overlays_off`), and the card says so.
        Draw it with `--overlays on` only when the user wants it.
@@ -1544,7 +1558,8 @@ earlier kit or the template instead. The kit records the document's date as `rul
 and `tm kit check` refuses a kit without it.
 
 1. The cover and the upload copy are made in G1. The delivery page makes the final's 720p
-   preview itself, as every page does for a video over 15 MB.
+   preview itself, as every page does for a video over 15 MB, and the frames it shows when that
+   preview is over 15 MB too.
 2. **The posting kit**, as `04_final/kits/<id>_kit_v01.json` (its fields: `posting-kit.md` section 6;
    `templates/posting_kit_template.md`), **in the audience language**, with `rules_read` (the
    document's date) and `search_phrase`: the hook's or the topic's own words from the run's trend data
@@ -1579,13 +1594,18 @@ and `tm kit check` refuses a kit without it.
    `03_wip/ask_final_edit.json` (`"checkin": "final_edit"`, a title such as "Your video: <title>",
    the question, the options `accept`, `redo`, `drop`), then `tm page build --run R --ask
    03_wip/ask_final_edit.json --json`: the delivery stage of the run page (the plugin's
-   `references/pages.md`, "The run page"; issue #60) with the final (its preview and the upload copy
-   to download), the cover JPG to download, the posting kit (per platform the texts to paste, each
+   `references/pages.md`, "The run page"; issue #60) with the final (its 720p preview when that is
+   under 15 MB, else the cover and a frame per beat), the exact path of the final MP4 and of the upload
+   copy on the user's computer, the cover JPG to download, the posting kit (per platform the texts to paste, each
    with its Copy button: one description with its hashtags, YouTube's title, description and tags;
    then "At posting", the steps with no Copy, and TikTok's search phrase to check in Creator Search
    Insights), the platform ticks ("Posting kit for": the user posts the video themselves) and the
    YouTube-thumbnail tick, and **every step**: all images with the pick marked, the raw takes with
-   their QA findings, the voiceover. Each item has Accept / Redo with a note / Drop. The build is
+   their QA findings, the voiceover. The published page holds at most that one video and no sound
+   (issue #152): the takes and renders are shown by their contact sheets, and the voiceover and the
+   music stay in the run folder, with each file's path on the page. A `--local` build plays them all.
+   **The build's `chat_answers` end with the final's exact path: say it in chat, whole, before the
+   question "Accept the final edit".** Each item has Accept / Redo with a note / Drop. The build is
    G4's step check (`final_page_built`): it is made from the latest final.
 2. **Publish it** to the run page's URL (`tm page link --run R --page run_page`; the first time a new
    artifact), an `Artifact` publish of the build's `artifact` with `capabilities` = the build's
@@ -1618,8 +1638,9 @@ There is no publishing tool (not supported yet): the user downloads and posts.
 
 1. **How to post**, in plain words, per ticked platform. **A script to film**: film it from the
    script (the shot list, the teleprompter lines, 2 to 3 takes), edit per the notes, then post with
-   the kit's text from the page (Copy buttons) and the Markdown download. **An AI video**: download
-   the upload copy and the cover JPG from the delivery page, then post in each app with the kit's
+   the kit's text from the page (Copy buttons) and the Markdown download. **An AI video**: take the
+   upload copy from its path on their computer (the delivery page gives it; say it in chat) and
+   download the cover JPG from the delivery page, then post in each app with the kit's
    text, **the AI label on** where the kit says so (TikTok's AI-generated content setting). When the
    trending sound replaces the whole track in the app, give them the video without sound: `tm tool
    deliver nosound --run R 04_final/<id>_final_vNN.mp4 --json`.

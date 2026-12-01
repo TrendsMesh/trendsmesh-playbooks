@@ -28,6 +28,12 @@ read the rest of the folder: the `summary` says what is in it.
   plugin's copy; one that differs is under `summary.not_fixed`, and the page is built again (the
   command that built it) before it is published.
 
+**When your publishing tool asks you to look at every file** you did not write, look at them: not reading the
+rest only saves reading, and the pages allow it. Organic video's ideas page holds only text and pictures (a
+frame per suggested style, one contact sheet of the style catalogue, the evidence thumbnails). Its final page
+holds pictures beside **one** video, the final's 720p preview under 15 MB: the video you checked frame by frame in
+G1, with no sound file beside it. Both are within the tool's 15 MB a file.
+
 ## Which tool publishes
 
 Look at the session's tools (never ask the user to add them through `/mcp`):

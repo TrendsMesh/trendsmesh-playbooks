@@ -7,7 +7,8 @@ inside it, so the agent reads only this run's `index.html` before publishing.
 
 The parts (`PARTS`): the theme's stylesheet (assets/page/theme.css), the run page's script, the trend report's
 stylesheet (research_report.css) and script, Organic AI video's stylesheets and scripts, and the style catalogue (our
-49 styles and the script that draws their gallery, `styles.catalogue_js`). Each one's bytes are the plugin's: the
+49 styles and the script that draws their gallery, `styles.catalogue_js`) and the styles' contact sheet (one picture,
+issue #152). Each one's bytes are the plugin's: the
 file it is kept in, or the text the plugin's code holds; the plugin version in the name keeps an older build's copy
 from being taken for this one's. A script is loaded with `<script src>` and the catalogue sets a global
 (`window.TM_STYLES`): a page opened as a local file (`file://`) may load a sibling script, but Chrome refuses it a
@@ -34,6 +35,7 @@ PARTS = {
     "trend-report.js": ("tm.research_report", "SCRIPT"),
     "styles.css": ("tm.run_page.styles", "CSS"),
     "styles.js": ("tm.run_page.styles", "catalogue_js"),
+    "style-catalogue.jpg": ("tm.atlas_prompt", "catalogue_sheet"),
     "organic-plan.css": ("tm.run_page.organic_plan", "CSS"),
     "organic-plan.js": ("tm.run_page.organic_plan", "SCRIPT"),
     "organic-video.css": ("tm.run_page.organic_video", "CSS"),
@@ -51,7 +53,8 @@ def served(name: str) -> str:
 def content(name: str) -> bytes:
     module, attr = PARTS[name]
     value = getattr(importlib.import_module(module), attr)
-    return (value() if callable(value) else value).encode("utf-8")
+    value = value() if callable(value) else value
+    return value if isinstance(value, bytes) else value.encode("utf-8")
 
 
 @lru_cache(maxsize=None)

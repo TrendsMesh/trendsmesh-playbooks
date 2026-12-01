@@ -5,6 +5,7 @@ there read back by `tm page decision` and written as the organic pages' readers 
 import json
 import re
 from datetime import date
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ from tm import stepchecks
 from tm.cli import main
 from tm.organic_pages import choices, gate as gate_page
 from tm.playbooks import ORGANIC_VIDEO
-from tm.run_page import organic_video, template, words
+from tm.run_page import final_stills, organic_video, template, words
 from tm.runfolder import RunFolder
 from tm.stops import Stop
 
@@ -409,6 +410,112 @@ def test_the_delivery_stage_has_one_text_per_platform_to_copy_and_the_ticks(deli
     assert offer["platforms"]["values"] == [True, False] and "final~tiktok" in offer["platforms"]["keys"]
     assert any(r["source"] == "tm organic page delivery" for r in manifest.rows(delivery))
     assert organic_gates.delivery_gap(delivery) is None              # the step check reads the run page's build
+
+
+def _with_steps(run):
+    """What made the video: a take with its QA sheet, a voiceover, and the final's 720p preview."""
+    from tm import manifest as m
+    _record(run, "take", 1, ["take_v01_0.mp4"])
+    qa = run.path / "03_wip" / "qa"
+    qa.mkdir(parents=True, exist_ok=True)
+    (qa / "take_v01_0_contact_v01.png").write_bytes(PNG)
+    (run.path / "03_wip" / "voiceover_v01.wav").write_bytes(b"RIFF made-up")
+    m.record(run, "03_wip/voiceover_v01.wav", "03_wip", organic_gates.TTS)
+    (run.path / "showcase").mkdir(exist_ok=True)
+    (run.path / "showcase" / "M5_final_v01_720p.mp4").write_bytes(b"a small preview")
+
+
+def _listed(run, built):
+    return sorted(f["as"] for f in page.files(run.path / built["folder"]))
+
+
+def test_the_published_final_page_has_one_video_no_sound_and_says_where_the_rest_is(delivery):
+    """Issue #152: the 720p preview alone; the takes by their contact sheets, no voiceover, no upload copy, and the
+    exact path of the final video on the page and in what the build tells the agent to say."""
+    _with_steps(delivery)
+    built = run_page.build(delivery, _ask(delivery, "final_edit"))
+    listed, html = _listed(delivery, built), _html(delivery, built)
+    assert [x.split("_", 1)[1] for x in listed if x.endswith(".mp4")] == ["M5_final_v01_720p.mp4"]
+    assert not [x for x in listed if x.endswith((".wav", ".mp3", ".m4a"))] and "<audio" not in html
+    assert any(x.endswith("take_v01_0_contact_v01.png") for x in listed)
+    now = html.split('<section class="settled">')[0]
+    for rel in ("04_final/M5_final_v01.mp4", "04_final/M5_final_v01_upload.mp4", "03_wip/take_v01_0.mp4",
+                "03_wip/voiceover_v01.wav"):
+        assert unescape(now).count(str((delivery.path / rel).resolve())) == 1, rel
+    assert any(str((delivery.path / "04_final/M5_final_v01.mp4").resolve()) in line for line in built["chat_answers"])
+    assert {"takes-take", "voiceover", "final"} <= set(re.findall(r'data-item="([^"]+)"', now))     # each still decided
+    assert any(x.endswith("cover_M5_v01.jpg") for x in listed) and now.count('class="ov-dl"') == 1   # the cover's download
+    assert organic_gates.delivery_gap(delivery) is None
+
+
+def test_the_local_final_page_still_plays_everything(delivery):
+    _with_steps(delivery)
+    built = run_page.build(delivery, _ask(delivery, "final_edit"), local=True)
+    listed = _listed(delivery, built)
+    assert any(x.endswith("voiceover_v01.wav") for x in listed) and any(x.endswith("take_v01_0.mp4") for x in listed)
+    assert any(x.endswith("M5_final_v01_upload.mp4") for x in listed)
+
+
+def test_a_final_whose_preview_is_over_15mb_is_shown_by_its_cover_and_beat_stills(delivery, monkeypatch):
+    _with_steps(delivery)
+    with open(delivery.path / "showcase" / "M5_final_v01_720p.mp4", "wb") as fh:
+        fh.truncate(gate_page.VIDEO_MAX_BYTES + 1)
+    made = []
+
+    def beat(video, at, out):
+        out.write_bytes(b"\xff\xd8\xff a frame")
+        made.append(round(at, 2))
+    monkeypatch.setattr(final_stills, "frame", beat)
+    built = run_page.build(delivery, _ask(delivery, "final_edit"))
+    listed, html = _listed(delivery, built), _html(delivery, built)
+    lines = [x for x in _pack_lines(delivery) if x.get("at")]
+    assert made == [round((x["at"][0] + x["at"][1]) / 2, 2) for x in lines][:final_stills.MOST] and made
+    assert not [x for x in listed if x.endswith((".mp4", ".wav"))]
+    assert len([x for x in listed if "_beat_" in x]) == len(made)
+    assert html.count("cover_M5_v01.jpg") >= 1 and "<video" not in html
+    assert str((delivery.path / "04_final/M5_final_v01.mp4").resolve()) in unescape(html)
+    _answered(delivery, "final_edit", "final_edit_v01", "accept", actions={"final": "accept"}, choices={"final": "v01"})
+    run_page.record(delivery, "final_edit")                             # decided on stills as on the video
+    done = run_page.build(delivery)                                     # settled: still no video over the limit
+    assert not [x for x in _listed(delivery, done) if x.endswith((".mp4", ".wav"))]
+
+
+def test_without_ffmpeg_the_final_page_still_builds(delivery, monkeypatch):
+    """No still can be made (a take with no contact sheet, no ffmpeg): the item says where its file is."""
+    _with_steps(delivery)
+    (delivery.path / "03_wip" / "qa" / "take_v01_0_contact_v01.png").unlink()
+
+    def no_ffmpeg(*a):
+        raise FileNotFoundError("ffmpeg")
+    monkeypatch.setattr(final_stills, "sheet", no_ffmpeg)
+    built = run_page.build(delivery, _ask(delivery, "final_edit"))
+    html = unescape(_html(delivery, built))
+    assert str((delivery.path / "03_wip/take_v01_0.mp4").resolve()) in html and 'value="take_v01_0"' in html
+    assert len([x for x in _listed(delivery, built) if x.endswith(".mp4")]) == 1
+
+
+def test_the_settled_takes_are_stills_on_the_final_page_and_videos_before_it(tmp_path, monkeypatch):
+    run = _new(tmp_path)
+    _pack(run)
+    _record(run, "host", 1, ["host_v01_0.png"])
+    _record(run, "take", 1, ["take_v01_0.mp4"])
+    _to(run, "video")
+    run_page.build(run, _ask(run, "video"))
+    _answered(run, "video", "video_v01", "accept", actions={"takes-take": "accept"}, choices={"takes-take": "take_v01_0"})
+    run_page.record(run, "video")
+    assert any(x.endswith("take_v01_0.mp4") for x in _listed(run, run_page.build(run)))        # G1: not the final page
+    _delivered(run)
+    _with_steps(run)
+    monkeypatch.setattr(organic_gates.organic_final, "idea_id", lambda r: "M5")
+    _to(run, "final_edit")
+    built = run_page.build(run, _ask(run, "final_edit"))
+    assert len([x for x in _listed(run, built) if x.endswith(".mp4")]) == 1
+    settled = _html(run, built).split('<section class="settled">')[1]
+    assert "take_v01_0.mp4" not in settled.split('class="tech')[0] or "<video" not in settled
+
+
+def _pack_lines(run):
+    return json.loads((run.path / "03_wip" / "pack_v01.json").read_text(encoding="utf-8"))["script"]["lines"]
 
 
 def test_an_unticked_platform_is_a_new_kit_version(delivery, capsys):
