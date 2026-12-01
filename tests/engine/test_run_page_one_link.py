@@ -99,6 +99,90 @@ def test_a_weekly_runs_check_ins_show_last_weeks_report_until_its_own_is_built(t
     assert 'id="view-report"' in html and label not in html
 
 
+def _weekly_run(first):
+    """The run after `first`, at its first check-in."""
+    ws = first.path.parents[2]
+    run = RunFolder.create(ws, "uroda", date(2026, 11, 11), playbook=TREND_RESEARCH)
+    s = state.load(run)
+    s.previous_run = first.path.relative_to(ws).as_posix()
+    state.save(run, s)
+    research_config.write_from_previous(run)
+    return run
+
+
+def _built_before_0_14(first):
+    """Last week's report as an older plugin left it: no parts beside it."""
+    folder = research_report.build(first, first.path / "03_wip" / "picks_v01.json", cfg=_cfg(first))
+    (folder / research_report.REPORT_PARTS).unlink()
+    return folder
+
+
+def _html(run, built):
+    return (run.path / built["folder"] / "index.html").read_text(encoding="utf-8")
+
+
+LINK = f'<a href="{URL}" target="_blank" rel="noopener">'
+PLACE = "Last week&#x27;s report"
+
+
+def test_an_older_report_is_shown_as_a_link_to_last_weeks_published_page(tmp_path):
+    """Issue #168: a report built before 0.14.0 keeps no parts, so the weekly check-ins cannot be built over it. Its
+    place on both of them, G0 and G1, is a link to the page last week's run published."""
+    first, _ = _uroda(tmp_path)
+    _built_before_0_14(first)
+    published = research_report.day(page.record_published(first, "report", None, "v1", URL)["published_at"])
+    run = _weekly_run(first)
+    for checkin in ("G0", "G1"):
+        built = run_page.build(run, _ask(run, checkin))
+        html = _html(run, built)
+        assert PLACE in html and LINK in html and checkin in built["open"], checkin
+        assert 'id="view-report"' not in html and f"published on {published}" in html
+        assert not (run.path / built["folder"] / research_report.REPORT_PARTS).exists()
+        assert "<title>Trend report: " not in html
+
+
+def test_an_older_report_with_no_link_recorded_is_said_in_one_line(tmp_path):
+    """Issue #168: never published, or published with no address kept (the older publish_files), or with an address that is not a
+    web link: one plain line, no link."""
+    first, _ = _uroda(tmp_path)
+    _built_before_0_14(first)
+    run = _weekly_run(first)
+    for record in (None, {"slug": "s1", "version": "v1", "url": None},
+                   {"slug": "s1", "version": "v1", "url": "javascript:alert(1)"}):
+        s = state.load(first)
+        s.pages = {"report": {**record, "folder": "04_final/report_v01", "published_at": "2026-11-04T10:00:00+00:00"}} \
+            if record else {}
+        state.save(first, s)
+        html = _html(run, run_page.build(run, _ask(run, "G0")))
+        assert PLACE in html and "can&#x27;t be shown here" in html and "<a " not in html.split("<main>", 1)[1]
+        assert "javascript:" not in html
+
+
+def test_last_weeks_report_keeps_its_label_on_every_check_in_before_e1(tmp_path):
+    """Issue #168: G1's page is built after G0's; it is still last week's report, and says so once."""
+    first, _ = _uroda(tmp_path)
+    research_report.build(first, first.path / "03_wip" / "picks_v01.json", cfg=_cfg(first))
+    run = _weekly_run(first)
+    for checkin in ("G0", "G1"):
+        html = _html(run, run_page.build(run, _ask(run, checkin)))
+        assert html.count("This week&#x27;s update is being made") == 1 and 'id="view-report"' in html, checkin
+
+
+def test_a_previous_run_that_made_no_report_has_no_last_weeks_place(tmp_path):
+    first, _ = _uroda(tmp_path)
+    run_page.build(first, _ask(first, "G0"))                       # its check-in page alone, no report
+    page.record_published(first, "report", None, "v1", URL)
+    run = _weekly_run(first)
+    html = _html(run, run_page.build(run, _ask(run, "G0")))
+    assert PLACE not in html and URL not in html
+
+
+def test_the_last_weeks_words_are_in_polish_too():
+    from tm import i18n
+    words = {k for k in i18n.english() if k.startswith("report.last_weeks_")}
+    assert len(words) >= 3 and words <= set(i18n.table("pl"))
+
+
 def test_a_first_runs_check_ins_before_e1_have_no_report(tmp_path):
     run, _ = _uroda(tmp_path)
     built = run_page.build(run, _ask(run, "G0"))

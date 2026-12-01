@@ -52,7 +52,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from tm import (i18n, json_schema, manifest, page, research_checks, research_config, research_digest,
-                research_growth, research_map, trends)
+                research_growth, research_map, state, trends)
 from tm.runfolder import RunFolder
 from tm.stops import Stop
 
@@ -64,6 +64,7 @@ REPORT_STYLES = ("trend-report.css",)   # the report's stylesheet, a fixed part 
 PAID_STEM = "ad_library_summary"
 SOURCE = "tm research report"
 REPORT_PARTS = ".report_parts.json"   # in the folder: the report's title, CSS and body (hidden, never published)
+LAST_WEEK = "last_week"              # in a weekly run's kept parts before E1: they are the previous run's report
 AREAS = ("report", "common")         # the page's words (data/i18n/en.yaml): its own and the month names
 RECENT_DAYS = 45                     # the cards' thumbnails: videos of the 45 days before as_of first
 # The report stores nothing and takes no decisions: its publish declares only `downloads`, for its CSV buttons
@@ -907,7 +908,7 @@ def with_report(run: RunFolder, m: dict, parts: dict) -> dict:
     kept = parts.get("datasets")
     if isinstance(kept, dict):
         m["datasets"].items.update(kept)
-    parts = {k: v for k, v in parts.items() if k != "datasets"}
+    parts = {k: v for k, v in parts.items() if k not in ("datasets", LAST_WEEK)}
     return {**m, **parts, "fonts": False, "downloads": True,   # its CSV buttons ask for `downloads` (#133)
             "footer": run_page.words.t("footer.built_from", page_language(run).lang, run=run.path.name,
                                        when=m["updated"])}
@@ -928,13 +929,29 @@ def latest_parts(run: RunFolder, before: Path) -> tuple[Path, dict] | None:
     return None
 
 
-def _last_week(run: RunFolder) -> tuple[Path, dict] | None:
-    """The previous run's latest report build and its parts (issue #168: a weekly run before its own E1), else None."""
+def _previous_run(run: RunFolder) -> RunFolder | None:
     try:
-        _, prev = research_digest._previous(run)
+        return research_digest._previous(run)[1]
     except Stop:
         return None                    # the previous run's folder is gone: nothing to show (A2 says so)
-    return latest_parts(prev, run.path) if prev is not None else None
+
+
+def _last_week_link(run: RunFolder, prev: RunFolder) -> dict | None:
+    """The "Last week's report" place when the previous run's report keeps no parts (built before 0.14.0, issue #168):
+    a link to the page it was published to (its own record, never one further back), or one plain line when no web
+    link is recorded; None when that run made no report. Not kept as parts: it is no report."""
+    if not any((prev.path / page.FINAL).glob(f"{PAGE}_v*/report.json")):
+        return None
+    tr = i18n.translator(page_language(run).lang)
+    record = state.load(prev).pages.get(PAGE) or {}
+    url = safe_url(record.get("url"))
+    if url:
+        text = E(tr("report.last_weeks_report_link", date=day(record.get("published_at"), tr), link="{link}"))
+        link = f'<a href="{E(url)}" target="_blank" rel="noopener">{E(tr("report.last_weeks_report_open"))}</a>'
+        text = text.replace("{link}", link)
+    else:
+        text = E(tr("report.last_weeks_report_no_link"))
+    return {"body": f'<div class="report"><p class="callout">{text}</p></div>', "styles": list(REPORT_STYLES)}
 
 
 def _labelled(run: RunFolder, parts: dict) -> dict:
@@ -950,21 +967,24 @@ def carry_report(run: RunFolder, out: Path) -> dict | None:
     """Put the latest report into the new run page folder `out` (issue #131): its assets, report.json and parts, so
     the page shows the report above its check-ins. The parts, or None before the first report. A weekly run before
     its own report (E1) carries the previous run's latest report instead, under a "Last week's report" line (issue
-    #168), so the shared link always shows a report; it is never mixed with this week's files."""
+    #168), so the shared link always shows a report; it is never mixed with this week's files. A previous report that
+    keeps no parts gives a link in its place (`_last_week_link`)."""
     found = latest_parts(run, out)
-    last_week = found is None
-    if last_week:
-        found = _last_week(run)
     if found is None:
-        return None
-    folder, parts = found
-    if last_week:
-        parts = _labelled(run, parts)
+        prev = _previous_run(run)
+        if prev is None:
+            return None
+        found = latest_parts(prev, run.path)
+        if found is None:
+            return _last_week_link(run, prev)
+        found = (found[0], {**found[1], LAST_WEEK: True})
+    folder, kept = found
+    parts = _labelled(run, kept) if kept.get(LAST_WEEK) else kept
     if (folder / "assets").is_dir():
         shutil.copytree(folder / "assets", out / "assets", dirs_exist_ok=True)
-    for name in ("report.json", REPORT_PARTS):
-        if (folder / name).is_file():
-            shutil.copyfile(folder / name, out / name)
+    if (folder / "report.json").is_file():
+        shutil.copyfile(folder / "report.json", out / "report.json")
+    (out / REPORT_PARTS).write_text(json.dumps(kept, ensure_ascii=False) + "\n", encoding="utf-8")
     return parts
 
 

@@ -762,6 +762,9 @@ strings:
   report:
     # issue #168: above last week's report on a weekly run's page, until this week's report is built (E1)
     last_weeks_report: "Raport z zeszłego tygodnia. Trwa przygotowanie aktualizacji na ten tydzień; gdy będzie gotowa, zastąpi tutaj ten raport."
+    last_weeks_report_link: "Raport z zeszłego tygodnia, opublikowany {date}, jest pod linkiem: {link}. Jeśli link otwiera tę stronę, raport jest jej wcześniejszą wersją. Trwa przygotowanie raportu na ten tydzień."
+    last_weeks_report_open: strona raportu
+    last_weeks_report_no_link: "Nie da się tu pokazać raportu z zeszłego tygodnia, a link do niego nie jest zapisany. Trwa przygotowanie raportu na ten tydzień."
     # the CSV downloads (issue #158)
     csv_trends: "Wszystkie trendy: {category}"
     csv_picks: "Wybrane trendy: {category}"

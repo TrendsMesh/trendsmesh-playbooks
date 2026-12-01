@@ -10,6 +10,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **The trend report's tables can be saved as CSV files.** The report asked for the right to save files but had no
   button to do it. Now the picks, all the trends (with their stage), the searches, the backtest, the trends cooling
   down and the Ad Library checks each have a "Download CSV" button under them, with whole numbers.
+- **A weekly trend report's first pages show last week's report, or say where it is.** When last week's report was
+  made before 0.14.0, the pages had nothing in its place; now they link to the page it was published to, or say that
+  no link is recorded. The second check-in's page also keeps the "Last week's report" line, which was lost.
 - **In a weekly trend report, the list and the fetch plan give the same advice.** When TrendsMesh's list of updated
   trends carried no update dates, the list said to stop while the fetch plan said to list more pages. Both now
   decide it the same way: which page to read next, which list to ask again without a filter, or that every trend is
