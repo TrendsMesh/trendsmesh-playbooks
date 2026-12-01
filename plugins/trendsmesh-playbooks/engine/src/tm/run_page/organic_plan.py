@@ -30,7 +30,8 @@ over: the run page asks each question anew, so `carried` is empty; `tm organic s
 decisions file read from an earlier page. A week over its budget, one idea on two days, or a change to a started
 day is refused before anything is written, as `tm decide week approve` would refuse it.
 
-A settled stage shows what was decided, read-only, from the latest decisions file. The page's fixed words are
+A settled stage shows what was decided, read-only, from the latest decisions file; a week approved on Free keeps its
+banner, Guess labels and sources (issue #170). The page's fixed words are
 `organic.*` keys (`keys()`), in the run page's language; the run's own words are shown as they are.
 """
 
@@ -126,6 +127,11 @@ def _record_build(ctx: Context, source: str, parent: str, **params) -> None:
     from tm.run_page.organic_video import _now
     manifest.record(ctx.run, ctx.rel(ctx.folder), pages.FINAL, source, parent=parent,
                     params={**params, "lang": ctx.lang, "built_at": _now(), "on": "run_page"})
+
+
+def _banner(lang: str) -> str:
+    """What a Free page says first: its ideas are guesses (issues #106 and #170)."""
+    return _w(lang, "proposals.free_banner", sources=_w(lang, "proposals.free_sources"))
 
 
 # --- the proposals (C2) -------------------------------------------------------------------------------
@@ -253,7 +259,7 @@ def _proposals(ctx: Context) -> list[dict]:
             {k: _w(lang, k) for k in SHARED_UI}
     leads = prop_page.channel_leads(run, data, lang)
     if organic_guesses.is_free(run):   # Free (issue #106): the page says first that these are guesses
-        leads = [_w(lang, "proposals.free_banner", sources=_w(lang, "proposals.free_sources")), *leads]
+        leads = [_banner(lang), *leads]
     return [{"kind": "ov_proposals", "items": items, "levels": levels, "words": words, "leads": leads,
              "how": _w(lang, "page.how_proposals"), "assets": _first(ctx), "offer": offer,
              "gallery": style_previews.gallery(ctx) if styled else [],
@@ -439,9 +445,9 @@ def _week(ctx: Context) -> list[dict]:
     free = organic_guesses.is_free(run)
     for idea in organic_week.ideas(week):   # Free (issue #170): each idea's guesses, where its evidence would be
         it = ideas[str(idea["id"])]
-        it["guesses"] = _week_guesses(run, idea, lang) if free else []
+        it["guesses"] = _guess_rows(organic_guesses.of_idea(run, idea), lang) if free else []
         it["ev"] = _week_ev(it, words)
-    banner = _w(lang, "proposals.free_banner", sources=_w(lang, "proposals.free_sources")) if free else ""
+    banner = _banner(lang) if free else ""
     return [{"kind": "ov_week", "days": days, "ideas": ideas, "reserves": reserves, "budget": budget, "meta": meta,
              "note": week.get("note") or "", "words": words, "how": _w(lang, "page.how_week"), "assets": _first(ctx),
              "offer": offer, "banner": banner}]
@@ -450,20 +456,15 @@ def _week(ctx: Context) -> list[dict]:
 FREE_UI = ("guess", "with_tm", "with_tm_stats", "with_tm_videos", "recreate_needs")   # the ideas stage's, on the week
 
 
-def _week_guesses(run: RunFolder, idea: dict, lang: str) -> list[dict]:
-    """The guesses a week idea builds on (Free, issue #170): its kind, name, where it was seen and the link."""
-    from tm import organic_research
-
+def _guess_rows(guesses: list[dict], lang: str) -> list[dict]:
+    """Guesses as the week shows them (Free, issue #170): the kind, the name, where it was seen and the link."""
     words = {src: _w(lang, f"proposals.seen_{src}") for src in organic_guesses.SOURCES}
     out = []
-    for t in (idea.get("plugin") or {}).get("trends") or []:
-        found, _ = organic_research.card(run, str((t or {}).get("id")))
-        g = (found or {}).get("guess")
-        if g:
-            kind = KIND.get(g.get("kind"))
-            out.append({"kind": _w(lang, "proposals." + kind) if kind else str(g.get("kind") or ""),
-                        "name": g.get("name") or "", "seen": organic_guesses.source_line(g, words),
-                        "url": g.get("url") or ""})
+    for g in guesses:
+        kind = KIND.get(g.get("kind"))
+        out.append({"kind": _w(lang, "proposals." + kind) if kind else str(g.get("kind") or ""),
+                    "name": g.get("name") or "", "seen": organic_guesses.source_line(g, words),
+                    "url": g.get("url") or ""})
     return out
 
 
@@ -474,13 +475,24 @@ def _week_ev(i: dict, w: dict) -> str:
     if not i.get("guesses"):
         return (f'<a href="{E(i["evidence"])}" target="_blank" rel="noopener">{E(w["trend"])} {E(i.get("trend"))} ↗</a>'
                 if i.get("evidence") else f'{E(w["trend"])} {E(i.get("trend"))}')
+    return _guesses_html(i["guesses"], w) + _with_tm_html(w)
+
+
+def _guesses_html(guesses: list[dict], w: dict) -> str:
+    """Each guess: its kind, the Guess label, its name, and where it was seen (linked)."""
     rows = []
-    for g in i["guesses"]:
+    for g in guesses:
         seen = (f'<a href="{E(g["url"])}" target="_blank" rel="noopener">{E(g["seen"])} ↗</a>' if g["url"]
                 else E(g["seen"]))
-        rows.append(f'<p class="small"><span class="pill">{E(g["kind"])}</span> <span class="pill">{E(w["guess"])}</span> '
-                    f'<b>{E(g["name"])}</b></p><p class="small soft">{seen}</p>')
-    return ("".join(rows) + '<div class="ovw-with-tm" style="border:1px dashed currentColor;padding:8px;border-radius:8px">'
+        kind = f'<span class="pill">{E(g["kind"])}</span> ' if g["kind"] else ""
+        rows.append(f'<p class="small">{kind}<span class="pill">{E(w["guess"])}</span> <b>{E(g["name"])}</b></p>'
+                    + (f'<p class="small soft">{seen}</p>' if g["seen"] else ""))
+    return "".join(rows)
+
+
+def _with_tm_html(w: dict) -> str:
+    """The "With TrendsMesh" box: what Paid would show where the guesses are."""
+    return ('<div class="ovw-with-tm" style="border:1px dashed currentColor;padding:8px;border-radius:8px">'
             f'<p class="small"><b>{E(w["with_tm"])}</b></p><p class="small soft">{E(w["with_tm_stats"])}</p>'
             f'<p class="small soft">+ {E(w["with_tm_videos"])}</p><p class="small soft">{E(w["recreate_needs"])}</p></div>')
 
@@ -492,10 +504,12 @@ def _week_settled(ctx: Context) -> list[dict]:
         return []
     week = ctx.json(ctx.inside(body.get("week") or "")) or {}
     titles = {str(i.get("id")): i.get("title") for i in organic_week.ideas(week) if isinstance(i, dict)}
-    rows = []
+    rows, shown = [], []
     for day, row in body["decisions"].items():
         if not isinstance(row, dict) or day not in DAYS:
             continue
+        if row.get("decision") != "skip":
+            shown.append((day, str(row.get("idea"))))
         title = titles.get(str(row.get("idea"))) or str(row.get("idea") or "")
         what = (f"{_w(ctx.lang, 'week.skip')} · {title}" if row.get("decision") == "skip" else
                 f"{title} · {_w(ctx.lang, 'week.script' if row.get('output') == 'script' else 'week.video')}")
@@ -505,7 +519,30 @@ def _week_settled(ctx: Context) -> list[dict]:
     if isinstance(body.get("total"), (int, float)) and isinstance(week.get("budget"), (int, float)):
         rows.append((_w(ctx.lang, "page.total"), _w(ctx.lang, "page.week_cost", total=_usd(body["total"]),
                                                     budget=_usd(week["budget"]))))
-    return [{"kind": "facts", "title": _w(ctx.lang, "page.decided_items"), "rows": rows, "source": ctx.rel(path)}]
+    facts = {"kind": "facts", "title": _w(ctx.lang, "page.decided_items"), "rows": rows, "source": ctx.rel(path)}
+    if not organic_guesses.is_free(ctx.run):
+        return [facts]
+    # Free (issue #170): the page is the week's record, so it still says these are guesses, and from where
+    words = {k: _w(ctx.lang, "proposals." + k) for k in FREE_UI}
+    days = [{"day": _w(ctx.lang, f"week.day_{day}"), "title": titles.get(iid) or iid,
+             "guesses": _settled_guesses(ctx, body, week, iid)} for day, iid in shown]
+    return [{"kind": "text", "text": _banner(ctx.lang)}, facts,
+            {"kind": "ov_week_guesses", "days": [d for d in days if d["guesses"]], "words": words}]
+
+
+def _settled_guesses(ctx: Context, body: dict, week: dict, iid: str) -> list[dict]:
+    """The guesses an approved week's idea was approved on: those its decisions file keeps; an older file's, the run's
+    checked ones while none were checked since (a flexible day's fresh ones reuse the ids), else its trend by name."""
+    kept = body.get("guesses")
+    if isinstance(kept, dict):
+        found = [g for g in kept.get(iid) or [] if isinstance(g, dict)]
+    else:
+        idea = next((i for i in organic_week.ideas(week) if isinstance(i, dict) and str(i.get("id")) == iid), {})
+        entry = state.load(ctx.run).checked.get(organic_guesses.KEY) or {}
+        if str(entry.get("at") or "") > str(body.get("at") or ""):
+            return [{"kind": "", "name": str(idea.get("trend") or ""), "seen": "", "url": ""}] if idea.get("trend") else []
+        found = organic_guesses.of_idea(ctx.run, idea)
+    return _guess_rows(found, ctx.lang)
 
 
 def _week_docs(week: dict, detail: dict) -> list[tuple[str, dict]]:
@@ -802,8 +839,18 @@ def _tail(b: dict) -> str:
     return style_previews.TAIL if b.get("assets") and b.get("gallery") else ""
 
 
+def _week_guesses_html(b: dict, ds, lang: str, live: bool) -> str:
+    """An approved week's guesses (Free), read-only: each day's idea and what it was built on, then one box."""
+    if not b["days"]:
+        return ""
+    return ('<div class="ovw-guesses">' + "".join(
+        f'<div class="ovw-ev"><p><b>{E(d["day"])}</b> · {E(d["title"])}</p>{_guesses_html(d["guesses"], b["words"])}</div>'
+        for d in b["days"]) + _with_tm_html(b["words"]) + "</div>")
+
+
 register_block("ov_proposals", _proposals_html)
 register_block("ov_week", _week_html)
+register_block("ov_week_guesses", _week_guesses_html)
 
 CSS = """
 .ovp-list{display:grid;gap:16px}.ovp{display:grid;gap:8px}.ovp.produce{border:2px solid var(--ink)}.ovp.skip{opacity:.6}

@@ -419,7 +419,7 @@ def check(run: RunFolder, week: object, cfg: dict) -> list[Problem]:
     for kind in ("slots", "reserves"):
         for i, idea in enumerate(week[kind]):
             if free:   # issue #170: a guess's words never read as TrendsMesh data
-                organic_guesses.wording(idea, f"{kind}[{i}]", ("title", "why"), out)
+                organic_guesses.wording(idea, f"{kind}[{i}]", ("title", "format", "why"), out)
             entries.append((_called(kind, idea), _idea_problems(run, week, idea, f"{kind}[{i}]", used, own, out)))
     one_used(entries, "slots", out)
     return out

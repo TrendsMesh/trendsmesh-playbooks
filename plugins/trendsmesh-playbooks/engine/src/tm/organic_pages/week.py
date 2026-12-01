@@ -27,7 +27,8 @@ words>]`, and `approved: yes|no`), into
 
     03_wip/decisions_week_vNN.json = {"page": "week", "week": <the checked week file the page was built from>,
         "folder", "from", "slug", "at", "source": page|chat, "decisions": {day: row}, "read": {day: document},
-        "carried": [day, ...], "approved", "total", "page_total"}
+        "carried": [day, ...], "approved", "total", "page_total",
+        "guesses"?: {<idea id>: [the guess, ...]} (on Free: what the week was approved on, issue #170)}
 
 each row as `organic_week.choices` makes it (keyed by the English day, `mon` … `sun`), `total` the engine's own sum
 (`organic_week.total`), `page_total` what the page said. A row whose document equals the one the latest decisions
@@ -43,7 +44,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from tm import i18n, manifest, organic_pages, organic_week, page, state, stepchecks
+from tm import i18n, manifest, organic_guesses, organic_pages, organic_week, page, state, stepchecks
 from tm.runfolder import RunFolder
 from tm.stops import AGAIN, Stop
 
@@ -447,6 +448,19 @@ def take_decisions(run: RunFolder, *, file: Path | None = None, text: Path | Non
     return {**{k: got[k] for k in head}, "docs": len(docs), **{k: v for k, v in got.items() if k not in head}}
 
 
+def _guesses(run: RunFolder, decided: dict) -> dict[str, list[dict]]:
+    """The guesses each idea of the week builds on (Free), by the idea's id: those an earlier decisions file of the same
+    week keeps, else the run's checked ones now."""
+    files = _decisions_files(run)
+    try:
+        kept = json.loads(files[-1].read_text(encoding="utf-8-sig")) if files else {}
+    except (OSError, ValueError):
+        kept = {}
+    if isinstance(kept, dict) and kept.get("week") == decided["week"] and isinstance(kept.get("guesses"), dict):
+        return kept["guesses"]
+    return {str(i["id"]): organic_guesses.of_idea(run, i) for i in organic_week.ideas(decided["data"])}
+
+
 def write_decisions(run: RunFolder, decided: dict, docs: list[tuple[str, dict]], *, source: Path, how: str,
                     slug: str | None, carried_from_earlier: bool) -> dict:
     """Write the page's documents (`docs`, read on the build `decided`; checked by `organic_week.choices`) as the next
@@ -475,6 +489,8 @@ def write_decisions(run: RunFolder, decided: dict, docs: list[tuple[str, dict]],
             "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "source": how, "decisions": rows, "read": read, "carried": carried,
             "approved": week_doc.get("approved") is True, "total": total, "page_total": page_total}
+    if organic_guesses.is_free(run):   # issue #170: the week keeps the guesses it was approved on (ids are reused)
+        body["guesses"] = _guesses(run, decided)
     with open(out, "x", encoding="utf-8") as fh:
         json.dump(body, fh, ensure_ascii=False, indent=2)
     out_rel = out.relative_to(run.path).as_posix()

@@ -7,6 +7,13 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **On Windows, a video step no longer stops now and then on "Expecting ',' delimiter".** ffprobe, which reads a
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.
+- **On Free, a trend's stage can't be said in words either.** "Still early, catch it now", "viral right now" or the
+  Polish "jeszcze wcześnie" passed in an idea's reason and steps, and a week day's format was not checked at all.
+  The checks now refuse them, in Polish too, and read the format; "early morning routine", "a viral infection" or
+  "how to go viral" are still fine.
+- **On Free, an approved week still says its trends are guesses.** Once approved, the week on the run page kept only
+  the list of days. It now keeps the banner, the "Guess" labels, where each idea's trend was seen and the "With
+  TrendsMesh" box, and later guesses for the flexible day don't change them.
 
 ## 0.14.1
 

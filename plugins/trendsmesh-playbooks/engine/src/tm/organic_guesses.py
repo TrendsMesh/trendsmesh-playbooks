@@ -15,7 +15,8 @@ guesses, each with where it was seen:
 `tm organic guesses check --run R --file F` checks it (`check`) and marks it (key `guesses`); B2's
 `shortlist_written` and B3's `evidence_saved` ask for it on a Free run (`gap`). What it refuses keeps a guess
 from passing as TrendsMesh data: no lifecycle stage ("rising", "act now", "too late", "past peak") in the
-words, no count (creators, views, videos, a percentage) outside `quote`, a quote only with the link of the
+words, nor a word that says it without a number ("still early", "viral right now", "at its peak", issue #170), no
+count (creators, views, videos, a percentage) outside `quote`, a quote only with the link of the
 source that shows it, a link only on https, and nothing but the agent's own judgement without a source.
 
 Proposals on Free (`organic_proposals`) name these ids in `trends[].id`, never `pick` (a guess has no
@@ -26,6 +27,7 @@ TrendsMesh gives. The channel's used trends keep a guess under `used_key` ("gues
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date
 
 from tm import evidence, state, stepchecks
@@ -45,8 +47,44 @@ GUESS_PREFIX = "guess-"   # a guessed trend's key (`used_key`); no TrendsMesh id
 _ID = re.compile(r"^g\d{1,3}$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # A lifecycle stage is TrendsMesh's, never a guess's (English and Polish, the page languages).
-_STAGE = re.compile(r"\b(rising|act now|too late|past peak|peaking|on the rise|rośnie|rosnąc\w*|za późno|"
-                    r"po szczycie|działaj teraz)\b", re.IGNORECASE)
+# "early", "viral", "peak" and "top" are everyday words too ("early morning routine", "a viral infection", "peak
+# season"), so they count only where they speak of a trend (issue #170).
+_TREND = r"(?:trends?|hooks?|topics?|formats?|sounds?|audios?|memes?|waves?|challenges?|ideas?|niches?)"
+_TREND_PL = r"(?:trend\w*|hook\w*|temat\w*|format\w*|dźwięk\w*|mem\w*|fal[aiąęy]|wyzwani\w*|pomysł\w*)"
+_TIME = (r"(?:\s+(?:in\s+the\s+|this\s+|on\s+(?:a\s+)?)?(?:morning|afternoon|evening|day|night|hours?|dawn|spring|"
+         r"summer|autumn|fall|winter|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)")
+_MEDICAL = (r"(?:infections?|loads?|illness(?:es)?|diseases?|colds?|fevers?|rash(?:es)?|outbreaks?|meningitis|"
+            r"hepatitis|pneumonia|conjunctivitis|gastroenteritis|strains?|particles?|proteins?|dna|rna|genomes?|vectors?|"
+            r"shedding|symptoms?|pathogens?|respiratory)")
+_STAGES = (
+    r"rising|act now|too late|past peak|peaking|on the rise|rośnie|rosnąc\w*|za późno|po szczycie|działaj teraz",
+    rf"still\s+(?:\w+\s+)?early\b(?!{_TIME})",
+r"early\s+in\s+(?:its|their)\s+(?:life|run|curve|rise|growth|cycle|lifecycle)",
+    rf"(?:{_TREND}|(?:this|that)\s+one)\s+(?:is|are|looks?|feels?|seems?)\s+(?:\w+\s+)?early\b(?!{_TIME})",
+    rf"early[\s-]+(?:(?:stages?|phases?)(?!\s+(?:start-?ups?|founders?|compan\w+|investors?))|{_TREND}\b)",
+    rf"early\s+days\s+(?:for|on)\b|early\s+(?:on|to|in)\s+(?:this|that|the|a)\s+(?:new\s+)?(?:one|{_TREND})\b",
+    rf"(?:get|gets|got|getting|jump|jumping|be|being)\s+in\s+early|(?:catch|catching|caught)\s+"
+    rf"(?:it|this|(?:the|this|that)\s+{_TREND})\s+early(?!{_TIME})",
+    # viral: a claim of reach, but for an illness and for what the viewer wants ("how to go viral")
+    r"(?<!to go )(?<!to be )(?<!not go )(?<!n't go )(?<!never go )(?<!to become )(?<!anti-)"
+    rf"viral(?:ly|ity)?(?!\s+(?:\w+\s+)?{_MEDICAL}\b)",
+    r"[vw]iral(?:a|u|e|i|em|ach|ami|om|owi|ów|ow\w+|n[yaeio]\w*)|wiral",
+    rf"wirusow\w+\s+(?:hit\w*|film\w*|wideo|klip\w*|nagrani\w*|post\w*|{_TREND_PL})",
+    # its peak, its top
+    rf"(?:has|have|had|already|just|nearly|almost|{_TREND}|it)\s+peaked|(?:before|until|when|as)\s+(?:it|this|they|"
+    rf"(?:the|this)\s+{_TREND})\s+peaks?|yet\s+to\s+peak|{_TREND}\s+(?:is|are)\s+(?:\w+\s+)?(?:at|near|past)\s+"
+    r"(?:its|their|the)\s+peak",
+    r"on\s+top\s+(?:right\s+)?now|growing\s+(?:the\s+)?fastest|growing\s+fast\s+(?:right\s+)?now|"
+    rf"fastest[\s-]+growing\s+{_TREND}",
+    # Polish
+    r"(?:jeszcze|wciąż|nadal)\s+(?:\w+\s+)?wcześnie(?!\s+(?:rano|nad\s+ranem|z\s+rana|w\s+(?:nocy|dzień)))",
+    rf"wczesn\w+\s+(?:faz\w+|etap\w*|stadi\w+|{_TREND_PL})|{_TREND_PL}\s+(?:jest|są)\s+(?:\w+\s+)?wcześnie"
+    r"(?!\s+rano)",
+    r"szczytuj\w+|szczy(?:t\w*|cie)\s+(?:popularności|trendu|zainteresowania|fali)|najszybciej\s+rośnie|na\s+topie",
+    rf"{_TREND_PL}\s+(?:już\s+)?(?:osiągn\w+|osiąga|zbliża\s+się\s+do)\s+(?:sw\w+\s+)?szczyt\w*|"
+    rf"{_TREND_PL}\s+(?:jest|są)\s+(?:już\s+)?(?:u|w|na)\s+szczy\w+",
+)
+_STAGE = re.compile("|".join(rf"\b(?:{x})\b" for x in _STAGES), re.IGNORECASE)
 # A count a reader would take as data: a number with a unit of reach, or a percentage ("%" is no word character, so
 # it stands outside the word boundary: "40% more" is a count too).
 _COUNT = re.compile(r"\d[\d.,\s]*\s*(%|(k|m|mln|tys\.?|views?|creators?|videos?|posts?|wyświetle\w*|twórc\w*|"
@@ -68,6 +106,7 @@ def as_data(text: object) -> str | None:
     unit of reach), else None. The one rule of the guesses check, applied on Free to the ideas and the week too."""
     if not isinstance(text, str):
         return None
+    text = unicodedata.normalize("NFC", text).replace("\u2019", "'")
     if _STAGE.search(text):
         return "stage"
     if _COUNT.search(text):
@@ -180,12 +219,23 @@ def latest(run: RunFolder) -> dict[str, dict]:
     return {g["id"]: g for g in data.get("guesses") or [] if isinstance(g, dict) and isinstance(g.get("id"), str)}
 
 
+def of_idea(run: RunFolder, idea: dict) -> list[dict]:
+    """The run's checked guesses a week idea builds on (its plugin block's `trends`), in its order."""
+    from tm import organic_research   # it reads this module
+
+    out = []
+    for t in (idea.get("plugin") or {}).get("trends") or []:
+        found, _ = organic_research.card(run, str((t or {}).get("id")))
+        if (found or {}).get("guess"):
+            out.append(found["guess"])
+    return out
+
+
 def used_key(guess: dict) -> str:
     """A guessed trend's key in the channel's used trends and on the pages: from its kind and name, not its
     run-local id, so the same guess in a later run is the same trend; a trend id's characters only
     (`trends.TREND_ID`): "guess-hook-pov-you-finally"."""
     import hashlib
-    import unicodedata
 
     name = unicodedata.normalize("NFKD", str(guess.get("name") or "")).encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")[:60].strip("-")
