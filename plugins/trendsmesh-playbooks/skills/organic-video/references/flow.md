@@ -1232,17 +1232,26 @@ Show a task list with the times (two images about 1 minute) and a one-line statu
      lines in the audience language. It writes `03_wip/text_style_vNN.json` and the still
      `03_wip/text_look_vNN.png`, which the images page shows beside every item (build the page after
      it; in chat, send the PNG).
-     - **The channel has a saved set** (`text_set` in the answer): it is drawn with its accent, the
-       brand's font and logo, and approved without asking again, `tm organic text approve --run R
-       --style 03_wip/text_style_vNN.json --by rule --note "the channel's saved text set" --json`;
-       the card says which set it is and that it can be changed any time. A video whose format
+     - **The channel has a saved set** (`text_set_kind: channel` in the answer): it is drawn with its
+       accent, the brand's font and logo, and approved without asking again, `tm organic text approve
+       --run R --style 03_wip/text_style_vNN.json --by rule --note "the channel's saved text set"
+       --json`; the card says which set it is and that it can be changed any time. A video whose format
        needs another one (a ranking, a quiz) draws it with `--look <set>` for that video only.
+     - **Only the brand has one** (`text_set_kind: brand`: the channel has none of its own; `beside`
+       in the answer names two others): the same call drew the brand's set and the two beside it, so
+       draw nothing more and **approve nothing yourself**. The images stage has its **Text set** item
+       (issue #165) with the brand's set first, picked and marked "your brand's set": accepting it is
+       one click, or they pick another. Recording the stage approves the pick and saves it for the
+       channel, as the first time below. By rule (Just the big calls, Hands-off): the brand's set,
+       approved `--by rule --note "the brand's saved text set"` and saved for the channel with
+       `tm brand text-style save`.
      - **An animation** (the picture in its `03_wip/<item>/` folder): when the set is not the one
        its style's family fits (Hand-drawn, Painterly, Paper and craft, Illustration: `marker`;
        the explainer, data, UI, print and design families: `block`; Retro: `pop`; Dimensional,
        Light and imaging, Cosmic: `outline`), the answer's `suggestion` is that set, drawn too.
-       Show both and say what the answer says ("The channel's set is outline; for a Hand-drawn
-       style, marker fits better."). The saved set stays; their pick for this video is drawn
+       With only the brand's set (above) it is one of the two beside it. Else show both and say what
+       the answer says ("The channel's set is outline; for a Hand-drawn style, marker fits better.").
+       The saved set stays; their pick for this video is drawn
        again with `--look`. When the frames list puts `overlay` text on a panel, the animation
        draws its own headings: the top overlay is off (`overlays_off`), and the card says so.
        Draw it with `--overlays on` only when the user wants it.

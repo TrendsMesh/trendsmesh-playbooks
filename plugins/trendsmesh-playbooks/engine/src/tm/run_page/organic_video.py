@@ -333,7 +333,7 @@ def _media_of(ctx: Context, entry: dict, words: dict) -> dict | None:
     if served is None:
         return None
     out = {"id": str(entry.get("id") or ""), "src": served, "caption": entry.get("caption") or "",
-           "pick": bool(entry.get("pick")), "square": bool(entry.get("square"))}
+           "pick": bool(entry.get("pick")), "square": bool(entry.get("square")), "badge": entry.get("badge") or ""}
     d = entry.get("download")
     if isinstance(d, dict) and (href := _put(ctx, d.get("src"))):
         out["download"] = {"href": href, "name": d.get("filename") or Path(href).name,
@@ -722,7 +722,8 @@ def _dl(d: dict | None, w: dict) -> str:
 
 
 def _option_html(it: dict, o: dict, w: dict, live: bool, ref: bool = False) -> str:
-    pick = f'<span class="pill pink">{E(w["agent_pick"])}</span>' if o.get("pick") else ""
+    badge = o.get("badge") or (w["agent_pick"] if o.get("pick") else "")     # the brand's text set says so (#165)
+    pick = f'<span class="pill pink">{E(badge)}</span>' if badge else ""
     checked = o.get("pick") or (len(it["options"]) == 1 and not any(x.get("pick") for x in it["options"]))
     radio = (f'<input type="radio" name="ovc-{E(it["id"])}" value="{E(o["id"])}" data-detail="{_path("choices", it["id"])}"'
              f'{" checked" if checked else ""} disabled>') if live and not ref else ""

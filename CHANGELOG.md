@@ -14,6 +14,10 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **On Free, an approved week still says its trends are guesses.** Once approved, the week on the run page kept only
   the list of days. It now keeps the banner, the "Guess" labels, where each idea's trend was seen and the "With
   TrendsMesh" box, and later guesses for the flexible day don't change them.
+- **A new channel is asked about its text set when only the brand has one.** The brand's set, saved by an earlier
+  ad, was used for the channel's captions without a word. The images stage now shows the "Text set" item with the
+  brand's set first, picked and marked "your brand's set", and two other sets beside it, drawn on your words: one
+  click accepts, and the pick is saved for the channel.
 
 ## 0.14.1
 

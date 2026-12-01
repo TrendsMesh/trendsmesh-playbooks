@@ -147,7 +147,9 @@ once, after the user said yes to its cost and the pack was re-planned with its l
 check-in is asked again with the new images, and F1 is closed after the user's answer. The same card shows **the text
 style** on the first frame (the still beside every item, or the PNG in chat): the captions at the
 bottom and the overlays at the top, as the edit will draw them. With the channel's saved text set it
-is that set, said by name and not asked again (it can be changed any time); the first time, the three
+is that set, said by name and not asked again (it can be changed any time). When only the brand has a
+saved set, the stage's own "Text set" item shows it first, picked and marked "your brand's set", with two
+others beside it: one click accepts. The first time with neither, the three
 sets that fit the channel side by side, as the stage's own "Text set" item: one click picks one, which
 every later video uses, or say what to change (a change is drawn and shown again, free; `flow.md#f1`).
 

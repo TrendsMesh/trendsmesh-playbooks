@@ -50,7 +50,8 @@ time, one call per set.
         (`organic_gates._still`); a chat card shows the PNG. For an animation (issue #139; the item is the
         picture's `03_wip/<item>/` folder, else the idea): when the set chosen is not the one its style family fits
         (`text_sets.FAMILY_LOOKS`, by the build prompt's style), that set is drawn first as a `suggestion`, so the
-        chosen one stays the latest; the saved set is not changed. When any panel of its frames list carries
+        chosen one stays the latest; the saved set is not changed. When the set is the brand's and the channel has none
+        of its own, two others are drawn first (issue #165), for the images stage's "Text set" item. When any panel of its frames list carries
         `overlay` text the animation draws its own headings, and the new style turns the top overlay off
         (`overlays.on: false`: not on the sample, and `tm organic captions` keeps only an end card) unless
         `--overlays on`.
@@ -390,10 +391,12 @@ def look(run: RunFolder, picture: str, *, style: str | None, caption: str | None
          at: float = 0.0, look_id: str | None = None, accent: str | None = None, item: str | None = None,
          overlays: str | None = None) -> dict:
     """The style drawn on the picture (the module docstring): {style, props, still, text_set, family_look,
-    style_family, suggestion, overlays_off, headings}. For an animation item (`item`, else the picture's folder, else
+    style_family, suggestion, beside, overlays_off, headings}. For an animation item (`item`, else the picture's folder, else
     the idea), a new style starts with the top overlay off when its frames draw their own headings (`overlays`
     "on" keeps it), and the set that fits its style family (`text_sets.FAMILY_LOOKS`) is drawn first as a
-    suggestion when it is not the set chosen; the saved set is never changed."""
+    suggestion when it is not the set chosen; the saved set is never changed. When the set is the brand's and the
+    channel has none of its own (`text_sets.brand_only`), two others are drawn first (`beside`, the family's among
+    them), so the images check-in can ask (issue #165)."""
     from tm import text_sets   # it reads organic modules: imported where it is used
 
     _, pic = _inside(run, picture, "picture")
@@ -404,6 +407,7 @@ def look(run: RunFolder, picture: str, *, style: str | None, caption: str | None
     family = text_sets.FAMILY_LOOKS.get(anim["category"]) if anim else None
     headings = draws_headings(run, item)
     saved = suggestion = None
+    others: list[dict] = []
     if style is None:
         if not (caption and caption.strip() and overlay and overlay.strip()):
             raise Stop("Without --style, give the two sample lines the look draws: --caption \"<a line of the "
@@ -429,14 +433,20 @@ def look(run: RunFolder, picture: str, *, style: str | None, caption: str | None
                      cost="free")
             return c.rel(run, target)
 
-        if family and look_id is None and family != chosen:      # drawn first: the saved set stays the latest
+        if look_id is None and text_sets.brand_only(run) is not None:   # issue #165: the user is asked, beside two others
+            for other in text_sets.beside(run, chosen, family):
+                extra = {"suggestion": anim["category"]} if other == family else {"beside": saved["file"]}
+                others.append({**_draw(run, pic, write(other, extra), at), "look": other})
+                if other == family:
+                    suggestion = others[-1]
+        elif family and look_id is None and family != chosen:      # drawn first: the saved set stays the latest
             suggestion = _draw(run, pic, write(family, {"suggestion": anim["category"]}), at)
         style = write(chosen, {})
     out = _draw(run, pic, style, at)
     drawn = _style_at(run, out["style"])[2]
     return {**out, "text_set": saved["file"] if saved else None, "text_set_kind": saved.get("kind") if saved else None,
             "look": drawn.get("look"), "family_look": family, "style_family": anim["category"] if anim else None,
-            "suggestion": suggestion, "overlays_off": overlays_off(drawn), "headings": headings}
+            "suggestion": suggestion, "beside": others, "overlays_off": overlays_off(drawn), "headings": headings}
 
 
 def approved_style(run: RunFolder) -> tuple[str, str, dict] | None:
@@ -741,7 +751,15 @@ def _text(args: argparse.Namespace) -> int:
                    look_id=args.look, accent=args.accent, item=args.item, overlays=args.overlays)
         message = (f"Drew {out['style']} on {args.picture}: {out['still']}. Show it at the images check-in (the images "
                    "page shows it beside every item, or send the PNG); their changes are a new style version.")
-        if out["suggestion"]:
+        if out["beside"]:
+            names = " and ".join(b["look"] for b in out["beside"])
+            message += (f" The set is the brand's, {out['look']}, and the channel has none of its own, so {names} "
+                        "are drawn beside it: the images stage asks with its own \"Text set\" item (the brand's set first "
+                        "and picked, one click accepts). Don't approve it yourself: the user's pick does, and saves it "
+                        "for the channel.")
+            if out["suggestion"]:
+                message += f" For a {out['style_family']} style, {out['family_look']} fits better: say so."
+        elif out["suggestion"]:
             whose = {"channel": "The channel's set", "brand": "The brand's set"}.get(out["text_set_kind"],
                                                                                   "The default set")
             message += (f" {whose} is {out['look']}; for a {out['style_family']} style, {out['family_look']} fits "

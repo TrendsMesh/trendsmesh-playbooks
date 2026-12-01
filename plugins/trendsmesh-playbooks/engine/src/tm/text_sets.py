@@ -20,7 +20,8 @@ brand the run is for; `brand_files` says where from. A font or logo given wins; 
 profile of its own (its brand is config.yaml's `brand.product`), and a set may be kept for a brand that has none yet.
 
 Whose set a run uses (`for_run`): organic video's, its channel's (config.yaml `channels`, the first), else the store
-the channel sells; Create an ad's, the brand config.yaml names (`brand.product`); refresh-ad's, the product it
+the channel sells (the images check-in then asks whether the channel takes it, `brand_only`, and saves the pick for the
+channel: issue #165); Create an ad's, the brand config.yaml names (`brand.product`); refresh-ad's, the product it
 advertises (`product.name`), whose HookSwap cards and WordCaptions words `tm render` draws in it (`fill_props`). None until one is saved: the
 default set is `outline` (`organic_edit.DEFAULT_LOOK`), and the first time three sets that fit are shown
 (`suggest_looks`, `native` first for a UGC channel or content meant to look filmed in the app). A single video can
@@ -284,6 +285,24 @@ def for_run(run: RunFolder) -> dict | None:
     return None
 
 
+def brand_only(run: RunFolder) -> dict | None:
+    """The brand's saved set an organic run would use because its channel has none of its own (issue #165): the images
+    check-in then asks whether the channel takes it. None when the channel has its own, or neither has one."""
+    whose = owners(run)
+    if not whose or whose[0][0] != "channel":
+        return None
+    if latest(trend_spool.workspace_of(run), *whose[0]) is not None:
+        return None
+    return for_run(run)
+
+
+def beside(run: RunFolder, look: str, family: str | None = None) -> list[str]:
+    """The two sets shown beside the brand's own `look` (`brand_only`): an animation's family set (`FAMILY_LOOKS`)
+    first, then the sets that fit the channel's type."""
+    fit = [x for x in (family, *suggest_looks(channel_type(run)), *oe.LOOKS) if x and x != look]
+    return list(dict.fromkeys(fit))[:2]
+
+
 INVENTORY = ("02_research", "brand", "json")   # `tm tool site brand`'s inventory of the brand's font and logo
 
 
@@ -468,7 +487,12 @@ def run_cli(args: argparse.Namespace) -> int:
                    f"No text set is saved for {' or '.join(f'{k} {n}' for k, n in whose) or 'this run'}: the default "
                    f"is {oe.DEFAULT_LOOK}; the first time, show three sets that fit (suggested: "
                    f"{', '.join(suggested)}).")
-        cli.emit(args, {"status": "done", "text_style": found, "suggested": suggested, "message": message}, message)
+        asks = bool(args.run) and brand_only(run) is not None
+        if asks:
+            message += (" It is the brand's: the channel has none of its own, so the images stage asks with its \"Text "
+                        "set\" item (the brand's picked, two others beside it), and the pick is saved for the channel.")
+        cli.emit(args, {"status": "done", "text_style": found, "suggested": suggested, "asks": asks,
+                        "message": message}, message)
         return 0
     if not (args.run and args.kind and args.name and args.note):
         return cli.fail(args, "save needs --run, --kind, --name and --note (the user's words).")

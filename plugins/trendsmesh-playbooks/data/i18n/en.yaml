@@ -810,6 +810,8 @@ organic:
     # issue #165: the channel's first video, its text set picked on the images page
     label_text_set: Text set
     q_text_set: "Which text set do this channel's videos use? Each is drawn on your own words. Pick one: it is saved for the channel and every next video uses it (you can change it any time)."
+    q_text_set_brand: "Your brand's set is picked for this channel's videos. Each set is drawn on your own words: accept it, or pick another one. The pick is saved for the channel and every next video uses it (you can change it any time)."
+    brand_set: "your brand's set"
     cap_final: Final video {version}
     cap_cover: Cover
     cap_packshot: Product packshot

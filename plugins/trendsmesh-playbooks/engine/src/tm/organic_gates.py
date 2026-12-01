@@ -318,19 +318,31 @@ TEXT_SET_ID = "text-set"
 
 
 def _text_set_item(run: RunFolder, pack: dict, t: dict) -> tuple[list, dict]:
-    """The channel's first video (no saved set, `text_sets.for_run`) with the three sets drawn: one item, its options
-    the three stills (id: the set) in the order drawn, the first (the suggested one) marked. Its plugin entry names
-    each set's style and stamp (`styles`), which recording the pick approves and saves (`text_sets.take_pick`)."""
-    from tm import text_sets   # it reads organic modules: imported where it is used
+    """The channel's text set to pick (it has none of its own): one item, its options the stills drawn (id: the set).
+    With the brand's saved set (`text_sets.brand_only`), that one first, picked and marked as the brand's, and the
+    newest two others drawn; with no set at all, the three sets in the order drawn, the first (the suggested one)
+    marked. Its plugin entry names each set's style and stamp (`styles`), which recording the pick approves and saves
+    for the channel (`text_sets.take_pick`)."""
+    from tm import organic_edit, text_sets   # they read organic modules: imported where they are used
 
-    drawn = [d for d in _drawn_sets(run) if d["look"] and isinstance(d["style"], str)]
-    if len(drawn) < TEXT_SETS_SHOWN or text_sets.for_run(run) is not None:
+    brand_set = text_sets.brand_only(run)
+    if brand_set is None and text_sets.for_run(run) is not None:
+        return [], {}
+    drawn = [d for d in _drawn_sets(run, len(organic_edit.LOOKS) if brand_set else TEXT_SETS_SHOWN)
+             if d["look"] and isinstance(d["style"], str)]
+    if brand_set:
+        own = [d for d in drawn if d["look"] == brand_set.get("look")]
+        drawn = [*[d for d in drawn if d not in own][:TEXT_SETS_SHOWN - 1], *own]
+        if not own:
+            return [], {}
+    elif len(drawn) < TEXT_SETS_SHOWN:
         return [], {}
     drawn.reverse()
-    options = [{"id": d["look"], "src": d["still"], "caption": d["look"], **({"pick": True} if i == 0 else {})}
-               for i, d in enumerate(drawn)]
+    options = [{"id": d["look"], "src": d["still"], "caption": d["look"], **({"pick": True} if i == 0 else {}),
+                **({"badge": t["brand_set"]} if i == 0 and brand_set else {})} for i, d in enumerate(drawn)]
     item = {"id": TEXT_SET_ID, "proposal": t["proposal"].format(id=pack["id"], channel=pack["channel"]),
-            "label": t["label_text_set"], "question": t["q_text_set"], "options": options}
+            "label": t["label_text_set"], "question": t["q_text_set_brand" if brand_set else "q_text_set"],
+            "options": options}
     entry = {"kind": TEXT_SET, "name": TEXT_SET, "stem": TEXT_SET, "files": {d["look"]: d["still"] for d in drawn},
              "styles": {d["look"]: {"file": d["style"], "sha256": d["sha256"]} for d in drawn}}
     return [item], {TEXT_SET_ID: entry}
@@ -755,7 +767,8 @@ def chat_answers(data: dict) -> list[str]:
         options = it.get("options") or []
         if len(options) > 1:
             line += "; choice: " + " / ".join(
-                f"{o['id']}" + (f" ({o['caption']})" if o.get("caption") and o["caption"] != o["id"] else "")
+                f"{o['id']}" + (f" ({'; '.join(said)})" if (said := [
+                    x for x in (o.get("caption") if o.get("caption") != o["id"] else None, o.get("badge")) if x]) else "")
                 for o in options)
         if it.get("kit"):
             line += f"; platforms: {', '.join(kit.PLATFORMS)}; thumbnail: yes|no"
