@@ -170,7 +170,9 @@ it says.
   p < 0.1); the diagnosis' `ladder` holds the peak, the latest and the steps that dropped.
 - **An ad with too little data** that the user wants refreshed anyway (`#a1`, step 6): `tm diagnose
   --run R --too-little-data --json`, with `--peak`, `--latest` and `--account-ratio` when the ranking
-  has both windows for it (their reading is kept as signals only). The diagnosis names no stage;
+  has both windows for it (their reading is kept as signals only). It keeps the sums of the ad's
+  weekly rows (the ranking's `history`), its results and the results needed; G1a's tiles and the
+  report show them, and the report gives no verdict on the structure. The diagnosis names no stage;
   the engine waits at G1a for the part the user picks (the override, below).
 - **Then the structural check (R2b), always** (`rules.md`). The other ads that use the same video:
   `ads_get_creatives` across the account (each creative's video id and thumbnail), and

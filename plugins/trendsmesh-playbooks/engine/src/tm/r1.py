@@ -26,6 +26,8 @@ Issue #143 adds, around the method:
    with another path is a near match (`product` "near"), judged as usual and listed for the user to confirm; the
    query string (tracking parameters) never counts (`product_match`);
  - `paused`: no spend in the 14 days up to the last included day;
+ - `history`: the sums of every row of the ad's history (its weekly rows), for every ad: the numbers of an ad with too
+   little data, which has no windows (issue #171);
  - `too_little_data`: every ad of the product is `not_enough_data`; the line says so with the best ad's results;
  - when no account row has a readable result, the account trend is built from the ad rows, and every judged ad
    says so in its note.
@@ -188,6 +190,7 @@ class Candidate:
     link: str | None = None
     paused: bool = False
     results_total: float = 0.0   # every result in the history, for the "too little data" line
+    history: Window | None = None   # the sums of every row of the history, whatever the verdict (issue #171)
 
     def to_json(self) -> dict:
         return {"ad_id": self.ad_id, "name": self.name, "rank": self.rank, "verdict": self.verdict,
@@ -196,7 +199,8 @@ class Candidate:
                 "cost_increase": self.cost_increase, "p_value": self.p_value,
                 "account_ratio": self.account_ratio, "value_to_recover": self.value_to_recover,
                 "note": self.note, "dropped_rows": self.dropped_rows, "product": self.product,
-                "link": self.link, "paused": self.paused, "results_total": _round(self.results_total, 2)}
+                "link": self.link, "paused": self.paused, "results_total": _round(self.results_total, 2),
+                "history": self.history.to_json() if self.history else None}
 
 
 @dataclass
@@ -422,6 +426,8 @@ def rank(ads: dict[str, list[Row]], account: list[Row], cfg: WinnerCfg, today: d
                 _add_note(c, FROM_ADS)
         c.product, c.link = match, link if isinstance(link, str) and link.strip() else None
         c.results_total = sum(r.results for r in here)
+        if here:
+            c.history = aggregate(here, min(r.start for r in here), max(r.stop for r in here))
         c.paused = not any(r.spend > 0 for r in here if quiet <= r.stop)
         c.dropped_rows = late(rows)
         if c.dropped_rows:

@@ -59,6 +59,10 @@ strings:
     peak: Najlepszy okres
     latest: Ostatni okres
     window: "{label}: {start} – {stop}, wydatki {spend}, wyniki {results}, koszt wyniku {cpr} (źródło: {source})."
+    # an ad without two windows to compare (issue #171): the sums of its weekly rows
+    history: "Cała historia: {start} – {stop}, wydatki {spend}, wyniki {results}, koszt wyniku {cpr}, wyświetlenia {impressions}, odtworzenia {plays}, CTR {ctr}, CPM {cpm} (źródło: {source})."
+    too_few_results: "Za mało danych do oceny: {results} z {needed} potrzebnych wyników."
+    no_earlier_window: "Za mało danych do oceny: wyniki {results}, ale we wcześniejszym okresie do porównania nie ma {needed}."
     account_ratio: "Reszta konta: jej wyniki na wydaną kwotę w ostatnim okresie to {ratio} razy tyle, co w najlepszym (1 to bez zmian)."
     col_funnel: Lejek
     col_best: Najlepszy okres
@@ -76,6 +80,8 @@ strings:
     structural_at: " w {start}–{stop} s"
     structural_none: "Sprawdzenie struktury (każde wgranie tego filmu): żaden krok nie jest słaby z założenia."
     structural_not_run: Sprawdzenia struktury nie uruchomiono.
+    structural_too_little: "Struktura nie została oceniona: reklama ma za mało danych."
+    structural_few: "Struktura nie została oceniona: mniej niż {n} wgrania tego filmu mają dość odtworzeń."
     verdict: "Werdykt: {stage}. {why}"
     also_seen: "W danych widać też: {stages}."
     why:

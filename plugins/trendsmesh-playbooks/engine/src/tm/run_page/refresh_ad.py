@@ -13,7 +13,7 @@ shows what exists. The agent adds what no file holds (players, an extra table) t
 
 from __future__ import annotations
 
-from tm import review, state, trends
+from tm import r2, review, state, trends
 from tm.run_page.context import Context
 
 RATES = {"hook_rate", "middle_rate", "ctr", "conversion"}
@@ -97,6 +97,26 @@ def _chosen_ad(ctx: Context, diagnosis: dict | None = None) -> dict | None:
     return None
 
 
+def _sum_tiles(ctx: Context, d: dict, ad: dict | None) -> list[dict]:
+    """The tiles of an ad without two windows to compare (too little data, issue #171): the sums of its weekly rows,
+    the results with how many are needed."""
+    numbers = r2.ad_numbers(d, ad)
+    h = numbers["history"] or {}
+    total = numbers["results"] if h.get("results") is None else h["results"]
+    tiles = [{"label": ctx.t("g1a.spend"), "value": h.get("spend")},
+             {"label": ctx.t("g1a.results"), "value": total,
+              "sub": ctx.t("g1a.of_needed", needed=numbers["needed"]) if d.get("too_little_data") else None},
+             {"label": ctx.t("g1a.cpr"), "value": h.get("cpr")}, {"label": ctx.t("g1a.cpm"), "value": h.get("cpm")},
+             {"label": ctx.t("g1a.ctr"), "value": h.get("ctr"), "kind": "pct"}]
+    return [t for t in tiles if _num(t["value"])]
+
+
+def _sum_source(d: dict, ad: dict | None, src: str) -> str:
+    kept = d.get("ad") if isinstance(d.get("ad"), dict) else {}
+    ranking = kept.get("ranking") or (ad or {}).get("_source")
+    return f"{src}, {ranking}" if ranking else src
+
+
 def _diagnosis(ctx: Context) -> list[dict]:
     path = ctx.latest("04_final", "diagnosis", "json")
     d = ctx.json(path)
@@ -107,7 +127,7 @@ def _diagnosis(ctx: Context) -> list[dict]:
         return []
     blocks = []
     ad = _chosen_ad(ctx, d)
-    tiles =[{"label": ctx.t("g1a.stage"), "value": ctx.t_or("stage_name." + str(d.get("stage")), d.get("stage")),
+    tiles = [{"label": ctx.t("g1a.stage"), "value": ctx.t_or("stage_name." + str(d.get("stage")), d.get("stage")),
               "sticker": True}]
     if d.get("target_stage"):
         tiles.append({"label": ctx.t("g1a.target"), "value": ctx.t_or("stage_name." + str(d["target_stage"]),
@@ -118,6 +138,8 @@ def _diagnosis(ctx: Context) -> list[dict]:
         tiles += [{"label": ctx.t("g1a.cpr_then"), "value": then}, {"label": ctx.t("g1a.cpr_now"), "value": now},
                   {"label": ctx.t("g1a.cpr_change"), "value": (now - then) / then if then else None, "kind": "pct"}]
         tile_src = f"{src}, {ad['_source']}"
+    else:
+        tiles, tile_src = tiles + _sum_tiles(ctx, d, ad), _sum_source(d, ad, src)
     blocks.append({"kind": "tiles", "data": ctx.ds.add(ctx.t("g1a.title"), tile_src,
                                                        ctx.tile_columns(), tiles)})
     rows = [{"metric": ctx.label("metric", k), "best": v[0], "latest": v[1], "kind": "pct" if k in RATES else "num"}
