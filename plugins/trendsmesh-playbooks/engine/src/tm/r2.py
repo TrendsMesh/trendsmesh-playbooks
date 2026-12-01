@@ -239,7 +239,8 @@ def ad_of(run: RunFolder, chosen: object) -> dict | None:
     """The diagnosed ad as the diagnosis keeps it (issue #171), so the report names it whatever the ranking holds
     later: `chosen` (the ad's id, or its name) matched in the latest ranking (`01_base/winner_ranking_vNN.json`),
     `{id, name, ranking, rank, verdict, value_to_recover}`, with the sums of its history (`history`), its results and
-    how many the rules need (`results_total`, `min_results`) as the ranking has them; `{id, name: None}` for an ad the ranking does not hold;
+    how many the rules need (`results_total`, `min_results`) as the ranking has them; `{id, name: None}` for an ad
+    the ranking does not hold;
     None without a chosen ad (G1 `none`)."""
     chosen = str(chosen).strip() if chosen is not None else ""
     if not chosen or chosen == "none":
@@ -265,7 +266,7 @@ def ad_of(run: RunFolder, chosen: object) -> dict | None:
 def ad_numbers(diagnosis: dict | None, candidate: dict | None) -> dict:
     """The numbers of an ad's whole history, as the diagnosis keeps them, else as its ranking candidate has them
     (issue #171): `history` (the sums of its weekly rows, with `ctr`; None in an older ranking),
-    `results` and `needed` (the results the rules need; None when nothing says)."""
+    `results` (None when nothing says) and `needed` (the results the rules need, by the ranking, else R1's default)."""
     kept = (diagnosis or {}).get("ad")
     kept = kept if isinstance(kept, dict) else {}
     cand = candidate or {}

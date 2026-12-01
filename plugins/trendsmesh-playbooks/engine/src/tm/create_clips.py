@@ -259,7 +259,7 @@ def words(result: dict) -> str:
     none = [str(r["id"]) for r in missing if not r["thumb"] and not r.get("link")]
     tail = (" A model ad without a clip shows its thumbnail, with \"Open in the Ad Library\" for one from the Ad "
             "Library: say so to the user at the check-in." if any(r["thumb"] for r in missing) else "")
-    tail += (f" {', '.join(bare)}: no thumbnail either (the saved answer names none), so the card says so and shows "
+    tail += (f" {', '.join(bare)}: no thumbnail was saved either, so the card says so and shows "
              "only its link to the Ad Library: say so to the user too." if bare else "")
     tail += f" {', '.join(none)}: neither a clip nor a thumbnail, so the card has no picture." if none else ""
     return "The model ads' clips for the concepts page:\n" + "\n".join(lines) + "\n" + \

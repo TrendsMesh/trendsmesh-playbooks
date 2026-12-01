@@ -240,7 +240,7 @@ def test_an_ad_library_ad_with_no_video_file_says_there_is_no_thumbnail_only_the
     got = create_clips.fetch(run, path)
     row = {r["id"]: r for r in got["ads"]}["ad_5"]
     assert row["thumb"] is None and "no video file" in row["problem"]
-    assert "no thumbnail" in create_clips.words(got) and "only its link" in create_clips.words(got)
+    assert "no thumbnail was saved" in create_clips.words(got) and "only its link" in create_clips.words(got)
     assert _check(run, "concepts", json.loads(path.read_text(encoding="utf-8"))) == []
     ask = _write(run, "03_wip/my_ask.json", {"checkin": "concept", "title": "Concepts", "question": "Which one?",
                                              "options": [{"choice": "accept", "label": "Go"}]})
