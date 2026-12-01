@@ -156,7 +156,8 @@ jobs:
           $conda = @(Get-ChildItem -Recurse -Directory -Filter 'yaml' -Path (Join-Path $env:TM_DATA 'envs') -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'site-packages' })
           if ($conda.Count) { throw "a pixi environment holds conda-forge's pyyaml: $($conda[0].FullName)" }
       # A tm package in the current folder shadows the engine and prints the arguments it got: powershell, cmd, tm.ps1
-      # and the real pixi have all passed them on by then.
+      # and the real pixi have all passed them on by then. -c:v is quoted: after a bare -- PowerShell splits a bare one
+      # itself, for any program, and tm tool ffmpeg puts it together again (the second half, on the real engine).
       - name: tm.cmd hands arguments over unchanged (issue 151)
         env:
           TM_DATA: ${{ runner.temp }}\plugin data
@@ -171,11 +172,19 @@ jobs:
           [IO.File]::WriteAllText((Join-Path $d 'tm\__init__.py'), '')
           [IO.File]::WriteAllText((Join-Path $d 'tm\__main__.py'), "import json, sys`nprint(json.dumps(sys.argv[1:]))`n")
           Set-Location $d
-          $got = (& $tm tool ffmpeg --run R --json -- -i 00_raw/in.mp4 -map '[v]' -c:v libx264 -c:a copy 'two words' 'a & b' '100% of it' | Out-String).Trim()
+          $got = (& $tm tool ffmpeg --run R --json -- -i 00_raw/in.mp4 -map '[v]' '-c:v' libx264 '-c:a' copy 'two words' 'a & b' '100% of it' | Out-String).Trim()
           $rc = $LASTEXITCODE
           Write-Output $got
           $want = '["tool", "ffmpeg", "--run", "R", "--json", "--", "-i", "00_raw/in.mp4", "-map", "[v]", "-c:v", "libx264", "-c:a", "copy", "two words", "a & b", "100% of it"]'
           if ($rc -ne 0 -or $got -cne $want) { throw "the engine got other arguments ($rc): $got" }
+          $w = Join-Path $env:RUNNER_TEMP 'ffmpeg check'
+          New-Item -ItemType Directory -Force -Path $w | Out-Null
+          Set-Location $w
+          $run = ((& $tm run new --name argv --json | Out-String) | ConvertFrom-Json).path
+          $got = (& $tm tool ffmpeg --run $run --name t --ext mp4 --json -- -f lavfi -i testsrc=d=0.2:s=64x64 -c:v mpeg4 -q:v 3 | Out-String).Trim()
+          $rc = $LASTEXITCODE
+          Write-Output $got
+          if ($rc -ne 0 -or ($got | ConvertFrom-Json).status -ne 'done') { throw "tm tool ffmpeg -c:v from PowerShell failed ($rc): $got" }
       - name: tm doctor --general on the venv (bin/tm under Git Bash)
         env:
           TM_DATA: ${{ runner.temp }}\plugin data

@@ -62,3 +62,27 @@ def test_one_output_only(run, tmp_path, capsys):
     assert not outside.exists()
     make_clip(tmp_path / "brand clip.mp4", vf="null", seconds=0.5, tone=False)   # an input outside is fine
     assert tool.main([*base, "-i", str(tmp_path / "brand clip.mp4"), "-frames:v", "1"]) == 0
+
+
+def test_options_powershell_split_after_the_dashes_are_whole_again(run, capsys):
+    """Every PowerShell (5.1 and 7) hands a program `-c:` and `v` for a bare `-c:v` after `--` (issue #151)."""
+    argv = ["--run", str(run.path), "--name", "split", "--ext", "mp4", "--json", "--", "-f", "lavfi",
+            "-i", "testsrc=d=0.2:s=64x64", "-c:", "v", "mpeg4", "-q:", "v", "3", "-metadata:", "s:v:0", "title=x"]
+    assert tool.main(argv) == 0, capsys.readouterr().out
+    out = json.loads(capsys.readouterr().out)
+    assert out["outputs"] == ["03_wip/split_v01.mp4"]
+    manifest = (run.path / "manifest.md").read_text(encoding="utf-8")
+    assert "-c:v" in manifest and "-q:v" in manifest and "-metadata:s:v:0" in manifest
+
+
+def test_only_an_option_name_with_nothing_after_its_colon_is_joined():
+    whole = ["-i", "a.mp4", "-c:v", "copy", "-vf", "scale=1:2", "-map", "-0:v", "-metadata", "title=Say it:", "x"]
+    assert tool.rejoined(whole) == whole
+    assert tool.rejoined(["-c:", "v", "copy", "-b:", "v:0", "5M", "-c:"]) == ["-c:v", "copy", "-b:v:0", "5M", "-c:"]
+    assert tool.rejoined(["-map", "[v]", "-c:", "a", "copy"]) == ["-map", "[v]", "-c:a", "copy"]
+
+
+def test_a_joined_option_meets_the_same_refusals(run, capsys):
+    base = ["--run", str(run.path), "--name", "z", "--ext", "mp4", "--json", "--", "-i", "in.mp4"]
+    assert tool.main([*base, "-x:", "//10.0.0.1/a"]) == 1        # joined, it is a network address
+    assert "://" in capsys.readouterr().out

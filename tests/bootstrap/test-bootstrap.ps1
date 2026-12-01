@@ -306,10 +306,14 @@ public static class StubPixi {
         if (($got -join "`n") -cne ($wanted -join "`n")) { Fail "${What}: tm got $($got -join ' '), not $($wanted -join ' ')" }
         Remove-Item -LiteralPath $env:TM_STUB_OUT
     }
-    # From PowerShell, as the playbooks call it (the issue's own command).
-    $null = Invoke-Native { & $tm tool ffmpeg --run R --stage 03_wip --name t --ext mp4 --json -- -i 00_raw/in.mp4 -t 1 -map '[v]' -c:v libx264 -c:a copy }
+    # From PowerShell, as the playbooks call it (the issue's own command). After a bare -- every PowerShell hands a
+    # program -c: and v for a bare -c:v, before tm.cmd starts: tm tool ffmpeg puts them together again
+    # (tests/engine/tools/test_ffmpeg.py). Quoted, or without the --, they come whole, and so must tm get them.
+    $null = Invoke-Native { & $tm tool ffmpeg --run R --stage 03_wip --name t --ext mp4 --json -- -i 00_raw/in.mp4 -t 1 -map '[v]' -c:v libx264 '-c:a' copy }
     Assert-Argv 'the ffmpeg call from PowerShell' @('tool', 'ffmpeg', '--run', 'R', '--stage', '03_wip', '--name', 't', '--ext', 'mp4',
-        '--json', '--', '-i', '00_raw/in.mp4', '-t', '1', '-map', '[v]', '-c:v', 'libx264', '-c:a', 'copy')
+        '--json', '--', '-i', '00_raw/in.mp4', '-t', '1', '-map', '[v]', '-c:', 'v', 'libx264', '-c:a', 'copy')
+    $null = Invoke-Native { & $tm tool ffmpeg -i 00_raw/in.mp4 -c:v libx264 -b:v:0 5M }
+    Assert-Argv 'options with a colon from PowerShell' @('tool', 'ffmpeg', '-i', '00_raw/in.mp4', '-c:v', 'libx264', '-b:v:0', '5M')
     $turtle = -join [char[]](0x17C, 0xF3, 0x142, 0x77)   # a Polish word: this file stays ASCII
     $null = Invoke-Native { & $tm run 'two words' 'a & b' '100% of it' '[v] [a]' "$turtle $turtle" --x=1 }
     Assert-Argv 'words, signs and Polish from PowerShell' @('run', 'two words', 'a & b', '100% of it', '[v] [a]', "$turtle $turtle", '--x=1')

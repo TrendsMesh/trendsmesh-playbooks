@@ -23,8 +23,8 @@ What changed in each version of the TrendsMesh playbooks plugin.
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.
 - **On Windows, ffmpeg options such as `-c:v` and `-c:a` work when tm runs from PowerShell or cmd.** PowerShell
-  split them in two (`-c` and `v`), so the step stopped with ffmpeg's error. tm now gets every argument as it was
-  written, with its quotes, spaces and empty values.
+  split them in two, so the step stopped with ffmpeg's error. tm now gets every argument as it was written, with its
+  quotes, spaces and empty values, and an option that PowerShell itself split before tm started is put together again.
 - **You are told when a run's TrendsMesh answers are not being saved because Claude works in another folder.** The
   plugin saves them only while the session is in the run's workspace; one folder above it, they were lost with
   nothing said. Claude now says so at the first such answer, with how to fix it, and turning collection on warns

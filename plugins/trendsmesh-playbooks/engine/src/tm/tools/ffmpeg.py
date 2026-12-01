@@ -14,10 +14,15 @@ arguments as its parameters. Another output cannot be named: an argument other t
 after `-i` that is absolute or leads out of the run folder is refused, and so are the options
 that write files of their own (`-report`, `-vstats`, `-vstats_file`, `-passlogfile`,
 `-progress`).
+
+PowerShell (5.1 and 7) hands every program `-c:` and `v` for a bare `-c:v` after `--` (issue #151), and no launcher can
+tell that from two arguments; ffmpeg has no option that ends in a colon, so `rejoined` makes them one again, before
+anything is checked.
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -26,6 +31,19 @@ from tm.tools import _common as c
 
 OVERWRITE = ("-y",)
 SIDE_FILES = ("-report", "-vstats", "-vstats_file", "-passlogfile", "-progress")  # write files of their own
+
+HALF = re.compile(r"-[A-Za-z_][A-Za-z0-9_-]*:")      # an option name with nothing after its colon
+
+
+def rejoined(args: list[str]) -> list[str]:
+    """The arguments with each option PowerShell split (`-c:`, `v`) whole again."""
+    out: list[str] = []
+    for arg in args:
+        if out and HALF.fullmatch(out[-1]):
+            out[-1] += arg
+        else:
+            out.append(arg)
+    return out
 
 
 def _outside(run_path: Path, arg: str) -> bool:
@@ -50,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--parent", help="the input this output is made from (manifest parent)")
     p.add_argument("args", nargs="*", help="ffmpeg arguments, after --")
     a = p.parse_args(argv)
+    a.args = rejoined(a.args)
     bad = [x for x in a.args if x in OVERWRITE]
     if bad:
         raise c.ToolError("-y is refused: files are never overwritten. Leave it out.")
