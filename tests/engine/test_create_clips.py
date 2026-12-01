@@ -256,6 +256,7 @@ def test_a_run_without_a_thumbnail_says_why_whatever_the_source(tmp_path, web):
 
 
 def test_an_object_that_only_names_the_ad_does_not_hide_the_one_with_its_files(tmp_path, web):
-    answer = {"matches": [{"asset_id": "tm_7"}], "videos": VIDEOS["videos"]}
-    assert create_clips._record_of(answer, "tm_7")["thumbnail_url"] == "https://img.example/tm_7.jpg"
+    named, full = {"matches": [{"asset_id": "tm_7"}]}, {"videos": VIDEOS["videos"]}
+    for answer in ({**named, **full}, {**full, **named}):              # whichever of the two is met first
+        assert create_clips._record_of(answer, "tm_7")["thumbnail_url"] == "https://img.example/tm_7.jpg"
     assert create_clips._record_of({"matches": [{"asset_id": "tm_7"}]}, "tm_7") == {"asset_id": "tm_7"}
