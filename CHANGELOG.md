@@ -7,6 +7,10 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **On Windows, a video step no longer stops now and then on "Expecting ',' delimiter".** ffprobe, which reads a
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.
+- **Create an ad's page can be built after the edit is over 15 MB.** A page could not hold a file over 15 MB, so once
+  the edit was bigger, no later page was built and everything went to chat. The page now plays a 720p preview of such
+  a video and names the full-size file's path with a Copy button; the file itself stays on your computer. The run's
+  last page shows what it spent too.
 
 ## 0.14.1
 

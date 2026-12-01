@@ -188,10 +188,20 @@ def media_tag(src: str, alt: str = "", poster: str | None = None) -> str:
     return f'<img src="{E(src)}" alt="{E(alt)}" loading="lazy">'
 
 
+def _full_file(item: dict, lang: str) -> str:
+    """Issue #182: under a video played as its 720p preview, the full-size file's run path with a Copy button."""
+    path = item.get("full")
+    if not path:
+        return ""
+    return (f'<p class="small soft full-file">{E(t("media.full_file", lang, path=path))} <button class="copy-path" '
+            f'type="button" data-copy="{E(path)}" data-copied="{E(t("media.copied", lang))}" '
+            f'data-blocked="{E(t("media.copy_blocked", lang))}">{E(t("media.copy", lang))}</button></p>')
+
+
 def _media(b: dict, ds: Datasets, lang: str) -> str:
     figs = "".join(f'<figure>{media_tag(i["src"], i.get("caption") or "", i.get("poster"))}'
-                   + (f'<figcaption>{E(i["caption"])}</figcaption>' if i.get("caption") else "") + "</figure>"
-                   for i in b["items"])
+                   + (f'<figcaption>{E(i["caption"])}</figcaption>' if i.get("caption") else "")
+                   + _full_file(i, lang) + "</figure>" for i in b["items"])
     return f'<div class="media">{figs}</div>'
 
 
@@ -357,7 +367,7 @@ def _versions(b: dict, ds: Datasets, lang: str, live: bool) -> str:
                 if live and b.get("pick") else "")
         figs.append(f'<figure data-version="{E(v["key"])}" data-label="{E(v["label"])}">'
                     f'<figcaption><b>{E(v["label"])}</b> {E(v.get("caption") or "")}</figcaption>'
-                    f'{media_tag(v["src"], v["label"])}{pick}</figure>')
+                    f'{media_tag(v["src"], v["label"])}{_full_file(v, lang)}{pick}</figure>')
     n = max(1, min(4, len(figs)))
     out = f'<div class="versions" style="--n:{n}">{"".join(figs)}</div>'
     if live and b.get("pins"):
@@ -606,6 +616,12 @@ SCRIPT = r"""
     if (dls) { try { await dls.save({filename: name, data: blob}); return; } catch (e) { if (e && e.code === 'declined') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }));
+  document.querySelectorAll('button.copy-path').forEach(b => b.addEventListener('click', async () => {
+    const was = b.textContent;
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = b.dataset.copied; }
+    catch (e) { b.textContent = b.dataset.blocked; }
+    setTimeout(() => { b.textContent = was; }, 1500);
   }));
   document.querySelectorAll('.pair').forEach(pair => {
     const v = pair.querySelectorAll('video, audio'), play = pair.querySelector('.play'), seek = pair.querySelector('.seek');

@@ -275,8 +275,8 @@ def _ask_blocks(ctx: Context, ask: dict) -> list[dict]:
     out = []
     if ask.get("points"):
         out.append({"kind": "list", "items": ask["points"]})
-    items = [{"src": served, "caption": m.get("caption") or "", "file": m["file"]} for m in ask.get("media") or []
-             if (served := ctx.put(m["file"]))]
+    items = [{**item, "caption": m.get("caption") or "", "file": m["file"]} for m in ask.get("media") or []
+             if (item := ctx.play(m["file"]))]
     if items:
         out.append({"kind": "media", "items": items})
     for d in ask.get("data") or []:

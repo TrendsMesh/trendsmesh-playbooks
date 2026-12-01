@@ -1481,6 +1481,11 @@ run_page:
     play_both: Play both
     pause: Pause
     seek: Position in both videos
+    # under a video the page plays as its 720p preview: where the full-size file is, and its Copy button (issue #182)
+    full_file: "Full size: {path}"
+    copy: Copy
+    copied: Copied
+    copy_blocked: Select the path and copy it
   stage:
     G1: Pick the ad
     G1a: Diagnosis

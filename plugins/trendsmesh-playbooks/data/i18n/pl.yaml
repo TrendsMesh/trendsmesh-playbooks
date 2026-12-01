@@ -980,3 +980,8 @@ strings:
       play_both: Odtwórz oba
       pause: Pauza
       seek: Pozycja w obu filmach
+      # under a video the page plays as its 720p preview (issue #182)
+      full_file: "Pełny rozmiar: {path}"
+      copy: Kopiuj
+      copied: Skopiowane
+      copy_blocked: Zaznacz ścieżkę i skopiuj ją

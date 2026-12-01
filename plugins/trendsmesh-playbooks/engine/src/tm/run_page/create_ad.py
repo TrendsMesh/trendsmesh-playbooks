@@ -30,6 +30,8 @@ The pages and where their data comes from (never typed into the page by hand):
     copy          `tm ad copy check`'s page (create_copy.page_data): per ad its facts and each text editable with its
                   live count against its limit and a keep tick (`copy`)
     upload_offer  the files an upload would send, and the paused note
+                  a video over 15 MB plays as its 720p preview (`showcase/<stem>_720p.mp4`), on this page and every
+                  other, the full-size file's path under it with a Copy button (`Context.play`, issue #182)
     upload        `tm ad upload check`'s card (create_upload.card): the PAUSED proposal in full, read-only
 
 No decision is left empty (issue #97): the first concept (the agent's recommendation), each item's accept (redo
@@ -109,9 +111,9 @@ def _media(ctx: Context, files) -> list[dict]:
     out = []
     for f in files if isinstance(files, list) else [files] if files else []:
         rel = f.get("file") if isinstance(f, dict) else f
-        served = ctx.put(rel) if isinstance(rel, str) else None
-        if served:
-            out.append({"src": served, "caption": (f.get("caption") if isinstance(f, dict) else "") or ""})
+        item = ctx.play(rel) if isinstance(rel, str) else None
+        if item:
+            out.append({**item, "caption": (f.get("caption") if isinstance(f, dict) else "") or ""})
     return out
 
 
@@ -120,14 +122,14 @@ def _media(ctx: Context, files) -> list[dict]:
 def _model_ad_media(ctx: Context, ad: dict) -> list[dict]:
     """A model ad's clip with its thumbnail as the poster (issue #97): the concepts file's `clip` and `thumb`, else
     what `tm ad clips` saved for its id; its thumbnail alone without a clip."""
-    def served(key: str, saved: Path) -> str | None:
-        return (ctx.put(ad[key]) if isinstance(ad.get(key), str) else None) or \
-            (ctx.put(ctx.rel(saved)) if saved.is_file() else None)
-    clip = served("clip", create_clips.clip_path(ctx.run, ad.get("id")))
-    thumb = served("thumb", create_clips.thumb_path(ctx.run, ad.get("id")))
+    def item(key: str, saved: Path) -> dict | None:
+        return (ctx.play(ad[key]) if isinstance(ad.get(key), str) else None) or \
+            (ctx.play(ctx.rel(saved)) if saved.is_file() else None)
+    clip = item("clip", create_clips.clip_path(ctx.run, ad.get("id")))
+    thumb = item("thumb", create_clips.thumb_path(ctx.run, ad.get("id")))
     if clip:
-        return [{"src": clip, "caption": "", **({"poster": thumb} if thumb else {})}]
-    return [{"src": thumb, "caption": ""}] if thumb else []
+        return [{**clip, "caption": "", **({"poster": thumb["src"]} if thumb else {})}]
+    return [{**thumb, "caption": ""}] if thumb else []
 
 
 def _concept(ctx: Context) -> list[dict]:
@@ -421,8 +423,8 @@ def _gate(checkin: str):
             outs = _outputs(ctx, item, line.get("calls", 1))
             for n, f in enumerate(outs, 1):
                 key = f.stem
-                served = ctx.put(ctx.rel(f))
-                if not served:
+                item_media = ctx.play(ctx.rel(f))
+                if not item_media:
                     continue
                 keys.append(key)
                 title = _w(ctx, "option", item=_readable(item), n=n) if len(outs) > 1 else _readable(item)
@@ -432,7 +434,7 @@ def _gate(checkin: str):
                 lines, qa, sheet = _qa(ctx, ctx.rel(organic_qa.qa_file(ctx.run, f))) \
                     if organic_qa.qa_file(ctx.run, f) else ([], None, [])
                 cards.append({"title": title, "chips": chips, "lines": lines,
-                              "media": [{"src": served, "caption": title, "file": ctx.rel(f)}] + sheet, "table": qa,   # #132
+                              "media": [{**item_media, "caption": title, "file": ctx.rel(f)}] + sheet, "table": qa,   # #132
                               "choose": {"path": ["items", key], "label": title, "options": options,
                                          "default": ACCEPT}})
         if not cards:
@@ -456,8 +458,8 @@ def _takes(ctx: Context) -> list[dict]:
     cards, keys, seen, defaults = [], [], {}, {}
     options = [{"value": c, "label": _w(ctx, "item." + c)} for c in ITEM_CHOICES]
     for r in rows:
-        served = ctx.put(r["take"])
-        if not served:
+        item_media = ctx.play(r["take"])
+        if not item_media:
             continue
         key = Path(r["take"]).stem
         keys.append(key)
@@ -474,7 +476,7 @@ def _takes(ctx: Context) -> list[dict]:
         lines += [_w(ctx, "qa_fail", text=f) for f in r.get("fails") or []]
         lines += [_w(ctx, "qa_finding", text=f) for f in r.get("findings") or []]
         cards.append({"title": title, "chips": chips, "lines": lines,
-                      "media": [{"src": served, "caption": title, "file": r["take"]}] + sheet, "table": qa,   # #132
+                      "media": [{**item_media, "caption": title, "file": r["take"]}] + sheet, "table": qa,   # #132
                       "choose": {"path": ["items", key], "label": title, "options": options,
                                  "default": defaults[key]}})
     if not cards:
@@ -547,14 +549,14 @@ def _versions(ctx: Context) -> list[Path]:
 def _review(ctx: Context) -> list[dict]:
     items, keys, rels = [], [], {}
     for f in _versions(ctx):
-        served = ctx.put(ctx.rel(f))
-        if not served:
+        item = ctx.play(ctx.rel(f))
+        if not item:
             continue
         n = int(f.stem.split("_v")[1])
         label = _w(ctx, "version", n=n)
         keys.append(f.stem)
         rels[f.stem] = ctx.rel(f)
-        items.append({"key": f.stem, "label": label, "src": served, "caption": ""})
+        items.append({"key": f.stem, "label": label, "caption": "", **item})
     if not items:
         return [{"kind": "text", "text": _w(ctx, "no_version")}]
     best = keys[-1]                                         # the newest version that passed
@@ -714,12 +716,12 @@ def _upload(ctx: Context) -> list[dict]:
 
 # --- the check-ins --------------------------------------------------------------------------------
 
-# The last pages show what the run spent, per budget: planned, approved, spent (run.json; issue #172), as Refresh an
+# The last pages (the upload's, and the run's end) show what the run spent, per budget: planned, approved, spent (run.json; issue #172), as Refresh an
 # ad's money stages do.
 COMPONENTS = {"concept": (_concept,), "board": (_board,), "plan": (_plan,), "visual": (_gate("visual"),),
               "audio": (_gate("audio"),), "takes": (_takes,), "storyboard": (_storyboard,),
               "review": (_review,), "copy": (_copy,), "upload_offer": (_upload_offer, refresh_ad._budgets),
-              "upload": (_upload, refresh_ad._budgets)}
+              "upload": (_upload, refresh_ad._budgets), "done": (refresh_ad._budgets,)}
 
 
 def materials(ctx: Context, checkin: str) -> list[dict]:

@@ -60,6 +60,10 @@ the proposal in full.
 | Copy (`copy`) | `tm ad copy check`'s page (`create_copy.page_data`): per ad its facts (name, video title, CTA, link, URL) and each text in an editable field with its live count against its limit and a keep tick | edits, drops, accepts | the three lists (n, text, keep) and the note |
 | Upload (`upload_offer`, `upload`) | the offer: the files an upload would send and the paused note; the go-ahead: `tm ad upload check`'s card (`create_upload.card`), read-only: the ad account, the Page, the names, the objective and event with why, the budget in the user's words, the countries, audience, placements, the video and thumbnail, all copy, the AI disclosure, the placement facts, the pixel's cost when it does not fire, the paused note | goes ahead or skips | the choice only |
 
+**A video over 15 MB** (the Artifact tool's limit a file) plays as its 720p preview (`showcase/<stem>_720p.mp4`, made
+by the build, free and local) on every page: the edit's versions, the final files, the takes, your own `media`. The
+full-size file stays in the run; the page names its path under the player with a Copy button. Nothing to do by hand.
+
 **No decision is left empty.** Every choice per item comes selected in advance at its recommended value: the
 first concept (list your recommendation first), each gate item's accept (redo for a take that fails its QA), the
 checked edit's version (else the latest). The user changes only what they want, and `tm page decision` records what
