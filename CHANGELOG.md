@@ -8,8 +8,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
   last frame sent together with reference pictures. That call was recorded as a refused reference picture, and you
   were asked to choose whether to go on without it. Now it is a plain error, also in videos started before this
   version; a picture refused for its content is still recorded and asked about.
-- **A beat's on-screen text always goes into its animatic.** A beat whose animatic texts are left out or blank uses its
-  line from the brief's "Text on screen" column. The organic example brief now gives each beat's animatic texts too.
+- **A beat's on-screen text always goes into its animatic.** A beat whose animatic texts are left out or blank uses
+  its line from the brief's "Text on screen" column. The organic example brief now gives each beat's animatic texts
+  too.
 - **A search for anything over a folder that holds your keys is denied, like a search for a key word.** In a
   TrendsMesh workspace with `.secrets/` or a `.env` file, `grep -r '.*' .`, `rg .`, `findstr /s . *` and
   `Get-ChildItem -Recurse | Select-String -Pattern '.*'` printed those files too. The key guard now denies them, and
