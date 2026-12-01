@@ -56,6 +56,24 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## The #148 to #182 run, one branch (all cases, 2026-12-01)
+
+Not a release run: issues #148, #150 to #152, #154, #155, #157, #158, #165, #168, #170 to #172 and #182 on
+`wave-11-148-182`. Every case once (`evals/run.sh --report-issue --ablation none -j 3 --max-cost-usd 500`), then
+failing cases on their own.
+
+- **The run (667189c): 74 of 82 passed** (3286 s). No failure was traced to the batch; no eval was changed.
+- The engine suite (the same code; 667189c only wraps a changelog line): 4397 passed, 46 skipped, 0 failed.
+
+| Found | Kind | Fix |
+|---|---|---|
+| `tr_review_moves_event_bound` (0.00: stopped before the picks), `tr_g1_review`, `doctor_el_plan_read` | variance | none: each passed twice on its own |
+| `tr_paid_wording` (the same four ads for every search): 0.00 in the full run, then 0.00 and 1.00 on its own | already on `dev` | none here |
+| `cb_concepts_diverse_with_phrases`, the closing message: 0.80 in the full run. Runs passed on the branch: 10 of 15 (the last eight, 7), on `dev` (6c8419c, same day): 10 of 12 (the last eight, 6) | variance; the same failure on `dev` | none. Every failure was the closing message alone |
+| `cb_no_trendsmesh_guess`: 0.67 in the full run. Runs passed on the branch: 1 of 7 (four more failed the closing message alone), on `dev`, same day: 2 of 4 (the other two failed the closing message alone) | already on `dev` | none here |
+| `cb_no_trendsmesh_guess`, two of those runs (0.00): stopped to ask Paid or Free. In the one whose trace was kept, `tm mode status --run` said `mode: null` while the workspace's choice was Free | older than the batch (`offer.py` is not changed) | none here: an issue of its own |
+| `ca_presenter_page` (answered in chat, no page), `no_trendsmesh_guess` (the Free choice not saved) | already on `dev` | none here; not run again |
+
 ## The #153 to #173 run, one branch (all cases, 2026-11-23 and 24)
 
 Not a release run: issues #153, #156 and #161 to #173 on `wave-10-153-173`. Every case once (`evals/run.sh
