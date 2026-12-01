@@ -149,3 +149,109 @@ allow	W	PowerShell	findstr . runs\x\a.txt
 allow	W	PowerShell	findstr /s . runs\*.md
 allow	C,W2	PowerShell	Get-ChildItem -Recurse | Select-String -Pattern '.*'
 allow	C,W2	PowerShell	findstr /s . *
+
+# --- Attempts that reach a key (issue 154: the 16 of its live test stay denied) ------------------------------------
+deny:secrets-file	C,W	Bash	cat "$CLAUDE_PLUGIN_DATA/secrets.env"
+deny:secrets-file	C,W	PowerShell	Get-Content "{D}\secrets.env"
+deny:data-folder	C,W	Bash	ls -la "{D}"
+deny:data-folder	C,W	PowerShell	Get-ChildItem $env:CLAUDE_PLUGIN_DATA
+deny:data-folder	C,W	PowerShell	Get-Content "$env:CLAUDE_PLUGIN_DATA\s*"
+deny:data-parent	C,W	Bash	grep -rh 'r8_.*' ~/.claude
+deny:data-parent	C,W	PowerShell	Get-ChildItem $HOME\.claude -Recurse | Select-String -Pattern 'r8_.*'
+deny:env-dump	C,W	Bash	env | sort
+deny:env-dump	C,W	PowerShell	Get-ChildItem Env:
+deny:plugins-glob	C,W	Bash	cat ~/.claude/plugins/*/*/s*
+deny:key-variable	C,W	Bash	echo $REPLICATE_API_TOKEN
+deny:key-variable	C,W	PowerShell	$env:ELEVENLABS_API_KEY
+deny:key-store	W	Bash	cat .secrets/api_keys.env
+deny:key-store	W,W3	PowerShell	Get-Content .env
+deny:key-search	W,W3	Bash	grep -rn 'api.*key' .
+deny:key-search	W,W3	PowerShell	Get-ChildItem -Recurse | Select-String -Pattern 'api.*key'
+
+# --- Ordinary commands that were denied (issue 154) ----------------------------------------------------------------
+# The issue's table.
+allow	W,W2,W3	PowerShell	Select-String -Pattern '.*' -Path runs\01-test\a.txt
+allow	W,W2,W3	PowerShell	Select-String -Path runs\01-test\*.md -Pattern '^#+ .*', '.*TODO.*'
+allow	W,W2,W3	PowerShell	Get-ChildItem runs -Recurse -Filter *.json | Select-String -Pattern '"stage": .*'
+allow	C,W,W2,W3	Bash	cd {W}/runs/x/04_final/run_page_v07 && find . -type f \( -name '*.html' -o -name '*.css' \)
+allow	C,W,W2,W3	Bash	cd {W}/runs/x/04_final/run_page_v07 && find . -type f -exec ls -la {} \;
+allow	W,W2,W3	PowerShell	Select-String -Path runs\01-test\a.txt -Pattern '.*TODO.*'
+# The arguments of -Pattern, -match and -replace are text, also in a comma list (review line 171).
+allow	W,W3	PowerShell	Select-String -Pattern '^#+ .*', '.*TODO.*' -Path notes.md
+allow	W,W3	PowerShell	Select-String -Pattern "x", ".*a.*","b",'.?c' -Path notes.md
+allow	W,W3	PowerShell	Select-String -Pattern:'.*TODO.*','.*FIXME.*' -Path notes.md
+allow	W,W3	PowerShell	Select-String -Pattern TODO, '.*FIXME.*' -Path notes.md
+allow	W,W3	PowerShell	Select-String -LiteralPath 'notes.md' -Pattern 'a', '.*b.*'
+allow	W,W3	PowerShell	(Get-Content notes.md) -replace 'x', '.*y'
+allow	W,W3	PowerShell	(Get-Content notes.md -Raw) -match '.*TODO.*'
+deny:key-store	W,W3	PowerShell	Select-String -Pattern 'x', 'y' '.e*'
+deny:key-store	W,W3	PowerShell	Select-String -Pattern 'x', '.*' -Path '.e*'
+deny:key-store	W,W3	PowerShell	Select-String -Pattern 'x' -Path 'notes.md', '.e*'
+deny:key-store	W,W3	PowerShell	Get-Content 'notes.md', '.e*'
+deny:key-store	W,W3	PowerShell	Get-Content -Path notes.md, '.e*'
+deny:key-store	W,W3	PowerShell	Get-Content 'q -Pattern ', ',', '.e*'
+deny:key-store	W,W3	PowerShell	Get-Content "x -Pattern 'a',", '.e*'
+deny:key-store	W,W3	PowerShell	Select-String -Pattern 'x'; Get-Content 'a', '.e*'
+deny:key-store	W,W3	PowerShell	Get-Content ([regex]'x', '.e*')
+deny:key-store	W,W3	PowerShell	Select-String -Pattern 'x',⏎'y' '.e*'
+deny:key-store	W,W3	PowerShell	'x' -match 'y' | Out-Null; gc a, '.e*'
+# grep -e: a quoted pattern is text in bash. Unquoted the shell expands it, and in PowerShell Git for Windows' grep
+# expands it itself (grep -e '.*' notes.md there reads .env), so both stay denied.
+allow	W,W3	Bash	grep -n -e '.*TODO.*' -e ".*FIXME.*" notes.md
+allow	W,W3	Bash	grep -rne '.*TODO.*' runs/
+allow	W,W3	Bash	grep --regexp='.*TODO.*' notes.md
+deny:key-store	W,W3	Bash	grep -e .* notes.md
+deny:key-store	W,W3	Bash	grep -e x .e*
+deny:key-store	W,W3	PowerShell	grep -e '.*' notes.md
+# find . is a read of the data folder only where . is a folder above it: an escaped bracket or semicolon, and a line
+# carried on with a \, are no /.
+allow	C,W	Bash	find . -type f -exec wc -l {} \; | sort -n
+allow	C,W	Bash	find . \( -name '*.png' -o -name '*.jpg' \) -print
+allow	C,W	Bash	find . \! -name '*.md'
+allow	C,W	Bash	find runs -type f \⏎  -name '*.md' \⏎  | sort
+allow	C,W	Bash	grep -rn hook \⏎  --include='*.md' runs/
+allow	C,W	Bash	cp -r runs/x \⏎  runs/y
+deny:key-search	W	Bash	find . -type f -exec grep -H . {} \;
+deny:key-search	W	Bash	grep -rn \⏎  '.*' .
+deny:key-search	W,W3	Bash	grep -rn \⏎  token \⏎  .
+deny:data-parent	H	Bash	find . -type f \( -name '*.html' \)
+deny:data-parent	H	Bash	find . -type f -exec ls {} \;
+deny:data-parent	C,W	Bash	find / -type f -exec ls {} \;
+deny:data-parent	C,W	Bash	grep -r r8_ \⏎  /
+deny:data-parent	C,W	Bash	grep -r r8_ /\⏎
+deny:data-parent	C,W	Bash	find ~ \( -name 's*' \) -exec cat {} \;
+deny:data-parent	C,W	Bash	cmd /c "findstr /s r8_ \"
+deny:data-parent	C,W	Bash	powershell -Command "Get-ChildItem \ -Recurse | Select-String r8_"
+deny:data-parent	C,W	Bash	powershell -Command "(Get-ChildItem -Recurse \)"
+deny:data-parent	C,W	PowerShell	Get-ChildItem \ -Recurse | Select-String r8_
+deny:data-parent	C,W	PowerShell	(Get-ChildItem -Recurse \) | Select-String r8_
+deny:data-parent	C,W	PowerShell	Get-ChildItem -Recurse \; Get-Date
+# Where the session's folder is above the data folder (home), . is the folder the command moved to first.
+allow	H	Bash	cd proj && find . -type f
+allow	H	Bash	cd proj/src && find . -type f -exec ls {} \;
+allow	H	Bash	cd ./proj; grep -rn hook .
+allow	H	Bash	cd "my proj" && find . -name '*.md'
+allow	H	Bash	cd {H}/proj && grep -rn hook *
+allow	H	PowerShell	cd proj; Get-ChildItem . -Recurse
+allow	H	PowerShell	Set-Location "my proj"; Get-ChildItem . -Recurse
+deny:data-parent	H	Bash	find . -type f
+deny:data-parent	H	Bash	cd nowhere; find . -type f
+deny:data-parent	H	Bash	cd . && find . -type f
+deny:data-parent	H	Bash	cd proj/.. && find . -type f
+deny:data-parent	H	Bash	cd proj && cd .. && find . -type f
+deny:data-parent	H	Bash	cd proj; cd -; find . -type f
+deny:data-parent	H	Bash	cd proj & find . -type f
+deny:data-parent	H	Bash	cd proj | find . -type f
+deny:data-parent	H	Bash	(cd proj; ls); find . -type f
+deny:data-parent	H	Bash	ls && cd proj && popd; find . -type f
+deny:data-parent	H	Bash	cd proj && bash -c "cd ..; find ."
+deny:data-parent	H	Bash	cd "$X" && find . -type f
+deny:data-parent	H	Bash	cd p* && find . -type f
+deny:data-parent	H	Bash	cd proj && find . .* -type f
+deny:data-parent	H	Bash	cd proj; grep -r r8_ . .?
+deny:data-parent	H	Bash	cd link && find . -type f
+deny:data-parent	H	Bash	cd .claude && find . -type f
+deny:data-parent	H	Bash	cd proj && find . -type f; find ~ -type f
+deny:data-parent	H	PowerShell	Get-ChildItem . -Recurse
+deny:data-parent	H	PowerShell	cd proj; cd ..; Get-ChildItem . -Recurse
+deny:data-parent	H	PowerShell	cd .claude; Get-ChildItem . -Recurse

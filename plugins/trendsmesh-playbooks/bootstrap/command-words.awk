@@ -1,5 +1,5 @@
-# Reads one shell command (its line breaks as \004) and prints two readings of it for
-# guard-secrets.sh (guard-secrets.ps1 builds the same two in PowerShell):
+# Reads one shell command (its line breaks as \004) and prints three readings of it for
+# guard-secrets.sh (guard-secrets.ps1 builds the same in PowerShell):
 #   E<TAB>...  the words the shell would expand: every quoted string, heredoc body and PowerShell
 #              here-string is taken out, so a regex or a note in them is no path glob. A quoted
 #              string stays in as words (its quotes dropped) where a shell runs it as code: after
@@ -10,7 +10,10 @@
 #              body stays in when a shell reads it (bash <<EOF, cat <<EOF | sh) or when its
 #              delimiter is unquoted and the body holds $( or a backtick.
 #   H<TAB>...  the command as written, without the heredoc bodies and here-strings taken out above.
-# A line break becomes " ; " in both. POSIX awk; mode is bash (the default) or ps.
+#   R<TAB>...  (bash) the command as written, without quotes and backticks and with / for \, but with
+#              spaces for a backslash outside quotes that a ( ) ; | & or a line break follows: that is
+#              an escape (find . \( ... \), -exec ... \;, a line carried on), not the folder /.
+# A line break becomes " ; " in each; one after a backslash (PowerShell: a backtick) a space. POSIX awk; mode is bash (the default) or ps.
 function neut(t) { gsub(/[*?[ ;|&()<>{}]/, "_", t); return t }   # quoted text: no glob, no word break
 function bare(t) { gsub(/["'`]/, "", t); gsub(NL, " ; ", t); return t }   # text a shell runs
 function shellline(t) {  # does this line hand its heredoc to a shell?
@@ -31,18 +34,20 @@ function psglob(t) {  # PowerShell: is the whole quoted text one dot-name glob (
 # as a path? Only the value of -Pattern (or of -Patt and longer: -Pat and -Pa could be -Path), of
 # -LiteralPath (-Lit and longer, -PSPath, -LP), the right side of -match, -replace or -split (and
 # their i, c and not forms), and a [regex] cast or the first two arguments of a [regex]:: method.
+# 2 says its comma list is none either (-Pattern 'a', '.*b'), which a [regex] cast isn't.
 # Anything else (a positional argument, -Path, -Filter, a variable, a string piped on, something
 # in parentheses) stays a path, so what this can't place is still denied. b is the n characters
 # before the quote; only their last 300 are read (a longer [regex]:: call stays denied).
 function psnopath(str, n,   b) {
   b = tolower(n > 300 ? "x" substr(str, n - 299, 300) : substr(str, 1, n))
-  if (b ~ /(^|[^a-z0-9_-])-(patt(e(rn?)?)?|lit(e(r(a(l(p(a(th?)?)?)?)?)?)?)?|pspath|lp)(:| +)$/) return 1
-  if (b ~ /(^|[^a-z0-9_-])-[ic]?((not)?match|replace|split) *$/) return 1
+  if (b ~ /(^|[^a-z0-9_-])-(patt(e(rn?)?)?|lit(e(r(a(l(p(a(th?)?)?)?)?)?)?)?|pspath|lp)(:| +)([a-z0-9_]+ *, *)*$/) return 2
+  if (b ~ /(^|[^a-z0-9_-])-[ic]?((not)?match|replace|split) *$/) return 2
   return b ~ /\[ *(system\.)?(text\.regularexpressions\.)?regex *\] *((:: *[a-z]+ *\( *(([^(),;|&{}\004]|\([^();|&{}\004]*\))*, *)?)?)$/
 }
 BEGIN { NL = sprintf("%c", 4) }
 {
   s = $0; L = length(s); e = ""; h = ""; cur = ""; np = 0; ls = 1; ar = 0
+  r = ""; rl = 1; lp = 0   # lp: where the last string that is no path, and whose list is none, ends
   for (i = 1; i <= L; i++) {
     c = substr(s, i, 1)
     if (c == NL) {
@@ -96,7 +101,9 @@ BEGIN { NL = sprintf("%c", 4) }
           if (x == c) break
           t = t x; j++
         }
-        if (runs_code(cur) || (psglob(t) && !psnopath(s, i - 1)) || (c == "\"" && t ~ /\$\(/)) e = e bare(t)
+        nop = lp && substr(s, lp + 1, i - 1 - lp) ~ /^ *, *$/ ? 2 : psnopath(s, i - 1)
+        lp = nop == 2 ? j : 0
+        if (runs_code(cur) || (psglob(t) && !nop) || (c == "\"" && t ~ /\$\(/)) e = e bare(t)
         else e = e neut(t)
         h = h substr(s, i, j - i + 1); cur = cur substr(s, i, j - i + 1); i = j
         continue
@@ -111,6 +118,7 @@ BEGIN { NL = sprintf("%c", 4) }
     # bash
     if (c == "\\") {
       x = substr(s, i + 1, 1); i++
+      if (x == NL || x ~ /[();|&]/) { r = r substr(s, rl, i - 1 - rl) "  "; rl = i + 1 }
       if (x ~ /[*?[]/) e = e "_"
       else if (x != NL) e = e "/" x
       if (x != NL) { h = h c x; cur = cur c x }
@@ -165,4 +173,8 @@ BEGIN { NL = sprintf("%c", 4) }
   gsub(/\\/, "/", e); gsub(NL, " ; ", e); gsub(NL, " ; ", h)
   print "E\t" e
   print "H\t" h
+  if (mode != "ps") {
+    r = r substr(s, rl); gsub(/\\/, "/", r); gsub(/["'`]/, "", r); gsub(NL, " ; ", r)
+    print "R\t" r
+  }
 }

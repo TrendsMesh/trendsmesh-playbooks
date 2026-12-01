@@ -47,6 +47,10 @@ def folders(tmp_path) -> tuple[dict[str, str], dict[str, str]]:
     data.mkdir(parents=True)
     for project in ("proj/src", "my proj"):
         (home / project).mkdir(parents=True)
+    try:
+        (home / "link").symlink_to(home, target_is_directory=True)
+    except OSError:   # Windows without the right to make one: the case is a folder that isn't there
+        pass
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_PLUGIN_", "TM_PLUGIN_"))}
     env.update(CLAUDE_PLUGIN_DATA=data.as_posix(), CLAUDE_PLUGIN_ROOT=PLUGIN.as_posix())
     at = {"C": tmp_path / "code", "W": tmp_path / "ws", "W2": tmp_path / "ws2", "W3": tmp_path / "ws3",

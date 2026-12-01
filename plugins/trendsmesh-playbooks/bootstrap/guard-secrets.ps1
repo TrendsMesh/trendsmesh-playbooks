@@ -58,8 +58,9 @@ $Q = $P -replace '["''`]', ''
 $N = $gp -replace '[\\"''`]', ''
 $TN = $targets -replace '[\\"''`]', ''
 $TP = $targets.Replace('\', '/')
-# The readings E and H of a command, as bootstrap/command-words.awk builds them (it says what they
-# hold): E (here $EW) for the dot-name glob, H ($HW) for the key-search rule. Other tools: E is Q.
+# The readings E, H and R of a command, as bootstrap/command-words.awk builds them (it says what they
+# hold): E (here $EW) for the dot-name glob, H ($HW) for the key-search rule, R ($RW) for the
+# data-parent rule. Other tools: E and R are Q.
 function NeutText($t) { $t -replace '[*?\[ ;|&()<>{}]', '_' }
 function BareText($t) { ($t -replace '["''`]', '') -replace "`n", ' ; ' }
 function ShellLine($t) { $t -match '(^|[ ;|&(/\\])(sh|bash|zsh|dash|ksh|mksh|fish|pwsh|powershell|cmd|source|eval|iex|\.)(\.exe)?([ ;|&)]|$)' }
@@ -72,13 +73,14 @@ function PsGlob($t) { $t.Replace('\', '/') -match '^([^ ]*/)?\.[a-z0-9_-]*[*?][a
 # from the last 300 characters before it.
 function PsNoPath([string]$str, [int]$n) {
     $b = if ($n -gt 300) { 'x' + $str.Substring($n - 300, 300) } else { $str.Substring(0, $n) }
-    ($b -match '(^|[^a-z0-9_-])-(patt(e(rn?)?)?|lit(e(r(a(l(p(a(th?)?)?)?)?)?)?)?|pspath|lp)(:| +)$') -or
-    ($b -match '(^|[^a-z0-9_-])-[ic]?((not)?match|replace|split) *$') -or
-    ($b -match '\[ *(system\.)?(text\.regularexpressions\.)?regex *\] *((:: *[a-z]+ *\( *(([^(),;|&{}\n]|\([^();|&{}\n]*\))*, *)?)?)$')
+    if ($b -match '(^|[^a-z0-9_-])-(patt(e(rn?)?)?|lit(e(r(a(l(p(a(th?)?)?)?)?)?)?)?|pspath|lp)(:| +)([a-z0-9_]+ *, *)*$') { return 2 }
+    if ($b -match '(^|[^a-z0-9_-])-[ic]?((not)?match|replace|split) *$') { return 2 }
+    [int]($b -match '\[ *(system\.)?(text\.regularexpressions\.)?regex *\] *((:: *[a-z]+ *\( *(([^(),;|&{}\n]|\([^();|&{}\n]*\))*, *)?)?)$')
 }
 function CommandWords([string]$s, [string]$mode) {
     $NL = "`n"; $L = $s.Length; $e = New-Object Text.StringBuilder; $h = New-Object Text.StringBuilder
     $cur = ''; $pend = @(); $ls = 0; $ar = 0
+    $r = New-Object Text.StringBuilder; $rl = 0; $lp = -1  # $lp: where the last string that is no path, and whose list is none, ends
     for ($i = 0; $i -lt $L; $i++) {
         $c = $s[$i]
         if ($c -eq "`n") {
@@ -132,7 +134,9 @@ function CommandWords([string]$s, [string]$mode) {
                     [void]$t.Append($x); $j++
                 }
                 $t = $t.ToString()
-                if ((RunsCode $cur) -or ((PsGlob $t) -and -not (PsNoPath $s $i)) -or ($c -eq '"' -and $t -match '\$\(')) { [void]$e.Append((BareText $t)) } else { [void]$e.Append((NeutText $t)) }
+                $nop = if ($lp -ge 0 -and $s.Substring($lp + 1, $i - 1 - $lp) -match '^ *, *$') { 2 } else { PsNoPath $s $i }
+                $lp = if ($nop -eq 2) { $j } else { -1 }
+                if ((RunsCode $cur) -or ((PsGlob $t) -and -not $nop) -or ($c -eq '"' -and $t -match '\$\(')) { [void]$e.Append((BareText $t)) } else { [void]$e.Append((NeutText $t)) }
                 $w = $s.Substring($i, [Math]::Min($j, $L - 1) - $i + 1); [void]$h.Append($w); $cur += $w; $i = $j
                 continue
             }
@@ -145,6 +149,7 @@ function CommandWords([string]$s, [string]$mode) {
         # bash
         if ($c -eq '\') {
             $x = if ($i + 1 -lt $L) { [string]$s[$i + 1] } else { '' }; $i++
+            if ($x -eq $NL -or $x -match '^[();|&]$') { [void]$r.Append($s.Substring($rl, $i - 1 - $rl)).Append('  '); $rl = $i + 1 }
             if ($x -match '^[*?\[]$') { [void]$e.Append('_') } elseif ($x -ne $NL) { [void]$e.Append("/$x") }
             if ($x -ne $NL) { [void]$h.Append("$c$x"); $cur += "$c$x" } else { [void]$h.Append(' '); $cur += ' ' }  # a continued line
             continue
@@ -195,15 +200,16 @@ function CommandWords([string]$s, [string]$mode) {
         [void]$e.Append($c); [void]$h.Append($c); $cur += $c
         if ($c -match '[;|&(]') { $cur = '' }
     }
-    return @((($e.ToString().Replace('\', '/')) -replace "`n", ' ; '), ($h.ToString() -replace "`n", ' ; '))
+    if ($rl -lt $L) { [void]$r.Append($s.Substring($rl)) }
+    return @((($e.ToString().Replace('\', '/')) -replace "`n", ' ; '), ($h.ToString() -replace "`n", ' ; '), ((($r.ToString().Replace('\', '/')) -replace '["''`]', '') -replace "`n", ' ; '))
 }
-# (EW and HW: PowerShell names are case-blind, and $h is taken.)
-$EW = $Q; $HW = $targets
+# (EW, HW and RW: PowerShell names are case-blind, and $h is taken.)
+$EW = $Q; $HW = $targets; $RW = $Q
 if ($tool -match '^(Bash|PowerShell)$' -and $in.PSObject.Properties['command']) {
     try {
         $two = CommandWords (([string]$in.command) -replace '[\r\t\f\x08]', ' ') $(if ($tool -eq 'PowerShell') { 'ps' } else { 'bash' })
-        $EW = $two[0]; $HW = $two[1]
-    } catch { $EW = $Q; $HW = $targets }
+        $EW = $two[0]; $HW = $two[1]; if ($tool -eq 'Bash') { $RW = $two[2] }
+    } catch { $EW = $Q; $HW = $targets; $RW = $Q }
 }
 $HP = $HW.Replace('\', '/')
 $HQ = $HP -replace '["''`]', ''
@@ -263,7 +269,40 @@ if (-not $rule -and $tool -match '^(Bash|PowerShell)$') {
     if ($hit) { Deny 'env-dump' 'this command prints the whole environment, which can hold the keys' 'Print only the variable you need, by name (for example echo "$TM_PLUGIN_ROOT").' }
 }
 # data-folder, data-climb and data-parent (guard-secrets.sh says how the mentions are read).
+function MovedBelow {  # does the command start with a cd to a folder below the session's, and move nowhere else?
+    $l = $HW.ToLowerInvariant(); $folder = $cwd -replace '/+$', ''
+    if ($l -match '\.\.|(^|[ /])\.[*?\[]|[$`]|(^|[^a-z])(eval|source)([^a-z]|$)|--chdir|\s-c\s') { return $false }
+    if ([regex]::Matches($l, '(^|[^a-z0-9_./-])(cd|pushd|popd|chdir|set-location|push-location|pop-location|sl)([^a-z0-9_=.-]|$)').Count -ne 1) { return $false }
+    $m = [regex]::Match($l, $(if ($tool -eq 'PowerShell') { '^ *(cd|chdir|sl|set-location|pushd|push-location) +' } else { '^ *cd +' }))
+    if (-not $m.Success) { return $false }
+    $t = $HW.Substring($m.Length)
+    if ($t.StartsWith('"') -or $t.StartsWith("'")) {
+        $n = $t.IndexOf($t[0], 1); if ($n -lt 0) { return $false }
+        $rest = $t.Substring($n + 1); $t = $t.Substring(1, $n - 1)
+    } else {
+        $m = [regex]::Match($t, '^[^ ;&|()<>]+'); if (-not $m.Success) { return $false }
+        $rest = $t.Substring($m.Length); $t = $m.Value
+        if ($t -match '["'']' -or ($tool -ne 'PowerShell' -and $t.Contains('\'))) { return $false }
+        if ($t.StartsWith('~/')) { $t = ([string]$(if ($HOME) { $HOME } else { $env:USERPROFILE })).Replace('\', '/') + $t.Substring(1) }
+    }
+    if ($rest -notmatch '^ *(;|&&)' -or -not $t -or $t -match '^[-~]|[*?\[]') { return $false }
+    $t = $t.Replace('\', '/')
+    if ($folder -match '^[A-Za-z]:' -and $t -match '^/[A-Za-z]/') { $t = $t.Substring(1, 1) + ':' + $t.Substring(2) }
+    if ($t -notmatch '^(/|[A-Za-z]:)') { $t = "$folder/$t" }
+    while ($t -match '/\.?/') { $t = ([regex]'/\.?/').Replace($t, '/', 1) }
+    $t = $t -replace '/\.?$', ''; $tl = $t.ToLowerInvariant()
+    if (-not $t.StartsWith("$folder/", [StringComparison]::Ordinal) -or "$dl/".StartsWith("$tl/", [StringComparison]::Ordinal) -or "$tl/".StartsWith("$dl/", [StringComparison]::Ordinal)) { return $false }
+    $at = $folder
+    foreach ($part in ($t.Substring($folder.Length + 1) -split '/')) {  # each folder on the way is a real one, no link
+        $at = "$at/$part"
+        if (-not (Test-Path -LiteralPath $at -PathType Container)) { return $false }
+        if ((Get-Item -LiteralPath $at -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false }
+    }
+    return $true
+}
 if (-not $rule) {
+    $moved = $false
+    if ($above -and $tool -match '^(Bash|PowerShell)$') { try { $moved = MovedBelow } catch { $moved = $false } }
     $soh = [string][char]1
     $re = '(\$\{?(env:)?|%)?(claude|tm)_plugin_data[}%]?|plugins/data/[^/ ;|&)]*(trendsmesh|[*?[~])[^/ ;|&)]*'
     $re += '|plugins/data/?([ ;|&)]|$)|(^|[^a-z0-9_.-])data/trendsmesh-playbooks[^/ ;|&)]*|' + $soh
@@ -286,16 +325,18 @@ if (-not $rule) {
     }
     $prog = if ($progs.Count) { '^/(' + ($progs -join '|') + ')([ ;|&)<>]|$)' } else { '' }
     $any = $false; $bad = $null; $parents = @(); $stripped = @()
-    foreach ($s in ($Q -split "`n")) {
+    foreach ($s in ($RW -split "`n")) {
         foreach ($t in ($s.ToLowerInvariant() -split '[ ;|&()]+')) {
             if ($t -ne '/') { $t = $t -replace '/+$', '' }
             if (-not $t) { continue }
             if ($t -eq '/' -or $t -match '^(~|\$home|\$\{home\}|%userprofile%|\$env:userprofile)$' -or $t -match '(^|/)\.claude(/plugins)?$' `
                 -or ($dl -and $t -match '^(/|[a-z]:/)' -and $dl.StartsWith("$t/", [StringComparison]::Ordinal)) `
-                -or ($dl -and $cl -and ($t -eq '.' -or $t -eq '*' -or $t -eq './*') -and $dl.StartsWith("$cl/", [StringComparison]::Ordinal))) {
+                -or ($dl -and $cl -and -not $moved -and ($t -eq '.' -or $t -eq '*' -or $t -eq './*') -and $dl.StartsWith("$cl/", [StringComparison]::Ordinal))) {
                 $parents += $t
             }
         }
+    }
+    foreach ($s in ($Q -split "`n")) {
         $l = $s.ToLowerInvariant()
         if ($dl) {
             while (($i = $l.IndexOf($dl, [StringComparison]::Ordinal)) -ge 0) {
@@ -640,8 +681,8 @@ function SearchAny([string]$s, [string]$mode, [string]$folder, [string]$homeAt) 
     for ($q = 0; $q -lt $sa.Later.Count -and $q -lt 50; $q++) { SaScan $sa.Later[$q][0] $sa.Later[$q][1] }
     $at = @(SaFull $folder $folder)
     foreach ($b in $sa.Bases) { $prev = $at[$at.Count - 1]; if ($prev -eq '?') { $prev = $at[0] }; $at += SaFull $b $prev }
-    $all = @($sa.Direct); if ($sa.Fed) { $all += @($sa.Listed) }
-    $found = @(foreach ($t in $all) { foreach ($b in $at) { SaFull $t $b } })
+    $every = $sa.Direct.ToArray(); if ($sa.Fed) { $every += $sa.Listed.ToArray() }
+    $found = @(foreach ($t in $every) { foreach ($b in $at) { SaFull $t $b } })
     return @($found | Select-Object -Unique)
 }
 function HoldsStore($f) {  # does a search of folder $f (? for an unknown one) read a key store the session's folder or its parent holds, or one of its own?

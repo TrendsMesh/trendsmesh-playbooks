@@ -37,7 +37,8 @@
 #                  realpath...; when the path is put in a variable or a link (D=..., ln -s), any
 #                  .. or cd;
 #   data-parent    a recursive read (grep -r, rg, find, tar, cp -r, -Recurse, the Grep tool) of a
-#                  folder above the data folder: /, home, ~/.claude, ~/.claude/plugins;
+#                  folder above the data folder: /, home, ~/.claude, ~/.claude/plugins (. only where it
+#                  is one: find . \( ... \) elsewhere passes);
 #   plugins-glob   a wildcard folder inside .claude/ or a wildcard in .claude/plugins/, which can
 #                  reach the data folder;
 #   key-store      .secrets/ or api_keys.env, from any folder (a workspace's own key store);
@@ -102,11 +103,12 @@ Q=$(printf '%s' "$P" | tr -d "\"$q\`")
 N=$(printf '%s' "$gpaths" | tr -d "\\\\\"$q\`")
 TN=$(printf '%s' "$targets" | tr -d "\\\\\"$q\`")
 TP=$(printf '%s' "$targets" | slashes)
-# Two more readings of a command (command-words.awk): E, the words the shell would expand (no
+# Three more readings of a command (command-words.awk): E, the words the shell would expand (no
 # quoted string, heredoc body or here-string), for the dot-name glob; and H, the command without
-# heredoc bodies and here-strings, for the key-search rule. Any other tool's fields are words as
-# they are (E is Q). If the command can't be read so, both stay the whole command.
-E=$Q H=$targets
+# heredoc bodies and here-strings, for the key-search rule; and R, Q without bash's escapes (\( \; and
+# a line carried on), for the data-parent rule. Any other tool's fields are words as they are (E and
+# R are Q). If the command can't be read so, they stay the whole command.
+E=$Q H=$targets R=$Q
 case "$tool" in Bash|PowerShell)
   mode=bash; [ "$tool" = PowerShell ] && mode=ps
   two=$(printf '%s\n' "$raw" | awk '{ gsub(/\\\\/, "\003"); gsub(/\\n/, "\004"); print }' \
@@ -116,6 +118,7 @@ case "$tool" in Bash|PowerShell)
   if [ -n "$two" ]; then
     E=$(printf '%s\n' "$two" | sed -n 's/^E	//p')
     H=$(printf '%s\n' "$two" | sed -n 's/^H	//p')
+    [ $mode = ps ] || R=$(printf '%s\n' "$two" | sed -n 's/^R	//p')
   fi ;;
 esac
 HP=$(printf '%s' "$H" | slashes)
@@ -193,9 +196,45 @@ fi
 # data-folder, data-climb and data-parent. Each mention of the data folder is looked at in turn:
 # one followed by the rest of a program's path from guard-programs.txt is that program (and
 # becomes @), any other is the folder itself. Each word that is a folder above the data folder
-# is noted too.
+# is noted too; . and * only where they are one: not after a command's first step moved to a folder
+# below the session's (cd proj && find .).
+moved_below() {  # does the command H start with a cd to a folder below the session's, and move nowhere else?
+  below=$(printf '%s\n' "$H" | CWD=$cwd DATAL=$dl HOMEO=$(printf '%s' "${HOME:-${USERPROFILE:-}}" | slashes) MODE=$mode awk '
+    NR == 1 {
+      l = tolower($0); cwd = ENVIRON["CWD"]; sub(/\/+$/, "", cwd); data = ENVIRON["DATAL"]
+      # .. and what can be it (.*), a variable, text a shell runs: not told here
+      if (l ~ /\.\.|(^|[ \/])\.[*?[]|[$`]|(^|[^a-z])(eval|source)([^a-z]|$)|--chdir|[[:space:]]-c[[:space:]]/) exit
+      n = l; if (gsub(/(^|[^a-z0-9_.\/-])(cd|pushd|popd|chdir|set-location|push-location|pop-location|sl)([^a-z0-9_=.-]|$)/, "", n) != 1) exit
+      if (!match(l, ENVIRON["MODE"] == "ps" ? "^ *(cd|chdir|sl|set-location|pushd|push-location) +" : "^ *cd +")) exit
+      t = substr($0, RLENGTH + 1); q = substr(t, 1, 1)
+      if (q == "\"" || q == "\047") { t = substr(t, 2); n = index(t, q); if (!n) exit; rest = substr(t, n + 1); t = substr(t, 1, n - 1) }
+      else {
+        if (!match(t, /^[^ ;&|()<>]+/)) exit
+        rest = substr(t, RLENGTH + 1); t = substr(t, 1, RLENGTH)
+        if (t ~ /["\047]/ || (ENVIRON["MODE"] != "ps" && t ~ /\\/)) exit
+        if (t ~ /^~\//) t = ENVIRON["HOMEO"] substr(t, 2)
+      }
+      if (rest !~ /^ *(;|&&)/ || t == "" || t ~ /^[-~]|[*?[]/) exit
+      gsub(/\\/, "/", t)
+      if (cwd ~ /^[A-Za-z]:/ && t ~ /^\/[A-Za-z]\//) t = substr(t, 2, 1) ":" substr(t, 3)
+      if (t !~ /^(\/|[A-Za-z]:)/) t = cwd "/" t
+      while (sub(/\/\.?\//, "/", t)) ;
+      sub(/\/\.?$/, "", t)
+      if (index(t, cwd "/") != 1 || index(data "/", tolower(t) "/") == 1 || index(tolower(t) "/", data "/") == 1) exit
+      print substr(t, length(cwd) + 2)
+    }')
+  [ -n "$below" ] || return 1
+  at=$cwd
+  while [ -n "$below" ]; do  # each folder on the way is a real one, no link
+    at=$at/${below%%/*}
+    [ -d "$at" ] && [ ! -L "$at" ] || return 1
+    case "$below" in */*) below=${below#*/} ;; *) below= ;; esac
+  done
+}
 if [ -z "$rule" ]; then
-  refs=$(printf '%s\n' "$Q" | LIT=$dl CWDL=$cl LIST="$HERE/guard-programs.txt" awk '
+  moved=
+  [ -z "$above" ] || case "$tool" in Bash|PowerShell) ! moved_below || moved=1 ;; esac
+  refs=$(printf '%s\n\002\n%s\n' "$Q" "$R" | MOVED=$moved LIT=$dl CWDL=$cl LIST="$HERE/guard-programs.txt" awk '
     BEGIN {
       lit = ENVIRON["LIT"]; cwdl = ENVIRON["CWDL"]; soh = sprintf("%c", 1)
       re = "(\\$\\{?(env:)?|%)?(claude|tm)_plugin_data[}%]?|plugins/data/[^/ ;|&)]*(trendsmesh|[*?[~])[^/ ;|&)]*"
@@ -216,16 +255,20 @@ if [ -z "$rule" ]; then
       }
       prog = progs == "" ? "" : "^/(" progs ")([ ;|&)<>]|$)"
     }
-    {
+    $0 == "\002" { words = 1; next }
+    words {
       n = split(tolower($0), tk, /[ ;|&()]+/)
       for (k = 1; k <= n; k++) {
         t = tk[k]; if (t != "/") sub(/\/+$/, "", t)
         if (t == "") continue
         if (t == "/" || t ~ /^(~|\$home|\$\{home\}|%userprofile%|\$env:userprofile)$/ || t ~ /(^|\/)\.claude(\/plugins)?$/ \
             || (lit != "" && t ~ /^(\/|[a-z]:\/)/ && index(lit, t "/") == 1) \
-            || (lit != "" && cwdl != "" && (t == "." || t == "*" || t == "./*") && index(lit, cwdl "/") == 1))
+            || (lit != "" && cwdl != "" && ENVIRON["MOVED"] == "" && (t == "." || t == "*" || t == "./*") && index(lit, cwdl "/") == 1))
           print "parent\t" t
       }
+      next
+    }
+    {
       s = $0; l = tolower(s)
       if (lit != "") {  # the expanded folder, as a literal: marked with \001 in both copies
         while ((i = index(l, lit)) > 0) {
