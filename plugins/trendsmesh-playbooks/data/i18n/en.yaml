@@ -1498,6 +1498,11 @@ run_page:
     play_both: Play both
     pause: Pause
     seek: Position in both videos
+    # under a video the page plays as its 720p preview: where the full-size file is, and its Copy button (issue #182)
+    full_file: "Full size: {path}"
+    copy: Copy
+    copied: Copied
+    copy_blocked: Select the path and copy it
   stage:
     G1: Pick the ad
     G1a: Diagnosis
@@ -1679,6 +1684,13 @@ run_page:
     cpr_then: Cost per result, best window
     cpr_now: Cost per result, latest window
     cpr_change: Change
+    # an ad with too little data (issue #171): the sums of its weekly rows
+    spend: Spend
+    results: Results
+    of_needed: "of {needed} needed"
+    cpr: Cost per result
+    cpm: CPM
+    ctr: CTR
     funnel: The funnel, best window against the latest
     ladder: Who keeps watching (each step among those who reached the previous one)
     dropped: dropped
@@ -1931,6 +1943,7 @@ ad:
       other: "Running for {n} days"
     take_from: "What to take from it: {why}"
     open_ad_library: Open in the Ad Library
+    no_thumbnail: "No thumbnail for this ad: only the link to it in the Ad Library."
     guess: My guess, not TrendsMesh data
     evidence: "Evidence: {links}"
     licence:
@@ -2156,6 +2169,10 @@ diagnosis:
   peak: The best window
   latest: The latest window
   window: "{label}: {start} to {stop}, spend {spend}, {results} results, cost per result {cpr} (source: {source})."
+  # an ad without two windows to compare (issue #171): the sums of its weekly rows
+  history: "Over the whole history: {start} to {stop}, spend {spend}, {results} results, cost per result {cpr}, {impressions} impressions, {plays} plays, CTR {ctr}, CPM {cpm} (source: {source})."
+  too_few_results: "Too little data to judge: {results} of the {needed} results needed."
+  no_earlier_window: "Too little data to judge: {results} results, but not {needed} in an earlier window to compare with."
   account_ratio: "The rest of the account: its results per spend in the latest window are {ratio} times those of the best window (1 means flat)."
   col_funnel: Funnel
   col_best: Best window
@@ -2173,6 +2190,8 @@ diagnosis:
   structural_at: " at {start} to {stop} s"
   structural_none: "The structural check (every upload of this video): no step is weak by design."
   structural_not_run: The structural check was not run.
+  structural_too_little: "The structure was not judged: the ad has too little data."
+  structural_few: "The structure was not judged: fewer than {n} uploads of this video have enough plays."
   verdict: "The verdict: {stage}. {why}"
   also_seen: "Also seen in the data: {stages}."
   why:

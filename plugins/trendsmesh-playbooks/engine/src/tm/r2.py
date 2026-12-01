@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Literal
 
 from tm import changes, cli, config, ladder, manifest, state
-from tm.r1 import Window
+from tm.r1 import Window, WinnerCfg
 from tm.runfolder import ReadOnlyError, RunFolder
 
 Stage = Literal["hook", "middle", "promise_cta", "landing", "account", "fatigue", "auction", "unclear"]
@@ -238,7 +238,9 @@ def retarget(s: state.RunState) -> None:
 def ad_of(run: RunFolder, chosen: object) -> dict | None:
     """The diagnosed ad as the diagnosis keeps it (issue #171), so the report names it whatever the ranking holds
     later: `chosen` (the ad's id, or its name) matched in the latest ranking (`01_base/winner_ranking_vNN.json`),
-    `{id, name, ranking, rank, verdict, value_to_recover}`; `{id, name: None}` for an ad the ranking does not hold;
+    `{id, name, ranking, rank, verdict, value_to_recover}`, with the sums of its history (`history`), its results and
+    how many the rules need (`results_total`, `min_results`) as the ranking has them; `{id, name: None}` for an ad
+    the ranking does not hold;
     None without a chosen ad (G1 `none`)."""
     chosen = str(chosen).strip() if chosen is not None else ""
     if not chosen or chosen == "none":
@@ -253,9 +255,28 @@ def ad_of(run: RunFolder, chosen: object) -> dict | None:
              or next((c for c in cands if str(c.get("name") or "").strip().casefold() == chosen.casefold()), None))
     if found is None:
         return {"id": chosen, "name": None}
+    cfg = data.get("config") if isinstance(data.get("config"), dict) else {}
+    more = {"history": found.get("history"), "results_total": found.get("results_total"),
+            "min_results": cfg.get("min_results")}
     return {"id": str(found.get("ad_id")), "name": found.get("name"), "ranking": path.relative_to(run.path).as_posix(),
             "rank": found.get("rank"), "verdict": found.get("verdict"),
-            "value_to_recover": found.get("value_to_recover")}
+            "value_to_recover": found.get("value_to_recover"), **{k: v for k, v in more.items() if v is not None}}
+
+
+def ad_numbers(diagnosis: dict | None, candidate: dict | None) -> dict:
+    """The numbers of an ad's whole history, as the diagnosis keeps them, else as its ranking candidate has them
+    (issue #171): `history` (the sums of its weekly rows, with `ctr`; None in an older ranking),
+    `results` (None when nothing says) and `needed` (the results the rules need, by the ranking, else R1's default)."""
+    kept = (diagnosis or {}).get("ad")
+    kept = kept if isinstance(kept, dict) else {}
+    cand = candidate or {}
+    history = next((h for h in (kept.get("history"), cand.get("history")) if isinstance(h, dict)), None)
+    if history:
+        seen, clicks = history.get("impressions"), history.get("clicks_est")
+        history = {**history, "ctr": clicks / seen if seen and clicks is not None else None}
+    total = next((v for v in (kept.get("results_total"), cand.get("results_total"), (history or {}).get("results"))
+                  if isinstance(v, (int, float)) and not isinstance(v, bool)), None)
+    return {"history": history, "results": total, "needed": kept.get("min_results") or WinnerCfg().min_results}
 
 
 def _g1_choice(s: state.RunState) -> str | None:

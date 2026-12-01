@@ -13,9 +13,8 @@ shows what exists. The agent adds what no file holds (players, an extra table) t
 
 from __future__ import annotations
 
-from tm import review, state, trends
+from tm import r2, review, state, trends
 from tm.run_page.context import Context
-from tm.stops import Stop
 
 RATES = {"hook_rate", "middle_rate", "ctr", "conversion"}
 LADDER = ("p50/p25", "p75/p50", "p95/p75")
@@ -98,6 +97,26 @@ def _chosen_ad(ctx: Context, diagnosis: dict | None = None) -> dict | None:
     return None
 
 
+def _sum_tiles(ctx: Context, d: dict, ad: dict | None) -> list[dict]:
+    """The tiles of an ad without two windows to compare (too little data, issue #171): the sums of its weekly rows,
+    the results with how many are needed."""
+    numbers = r2.ad_numbers(d, ad)
+    h = numbers["history"] or {}
+    total = numbers["results"] if h.get("results") is None else h["results"]
+    tiles = [{"label": ctx.t("g1a.spend"), "value": h.get("spend")},
+             {"label": ctx.t("g1a.results"), "value": total,
+              "sub": ctx.t("g1a.of_needed", needed=numbers["needed"]) if d.get("too_little_data") else None},
+             {"label": ctx.t("g1a.cpr"), "value": h.get("cpr")}, {"label": ctx.t("g1a.cpm"), "value": h.get("cpm")},
+             {"label": ctx.t("g1a.ctr"), "value": h.get("ctr"), "kind": "pct"}]
+    return [t for t in tiles if _num(t["value"])]
+
+
+def _sum_source(d: dict, ad: dict | None, src: str) -> str:
+    kept = d.get("ad") if isinstance(d.get("ad"), dict) else {}
+    ranking = kept.get("ranking") or (ad or {}).get("_source")
+    return f"{src}, {ranking}" if ranking else src
+
+
 def _diagnosis(ctx: Context) -> list[dict]:
     path = ctx.latest("04_final", "diagnosis", "json")
     d = ctx.json(path)
@@ -108,7 +127,7 @@ def _diagnosis(ctx: Context) -> list[dict]:
         return []
     blocks = []
     ad = _chosen_ad(ctx, d)
-    tiles =[{"label": ctx.t("g1a.stage"), "value": ctx.t_or("stage_name." + str(d.get("stage")), d.get("stage")),
+    tiles = [{"label": ctx.t("g1a.stage"), "value": ctx.t_or("stage_name." + str(d.get("stage")), d.get("stage")),
               "sticker": True}]
     if d.get("target_stage"):
         tiles.append({"label": ctx.t("g1a.target"), "value": ctx.t_or("stage_name." + str(d["target_stage"]),
@@ -119,6 +138,8 @@ def _diagnosis(ctx: Context) -> list[dict]:
         tiles += [{"label": ctx.t("g1a.cpr_then"), "value": then}, {"label": ctx.t("g1a.cpr_now"), "value": now},
                   {"label": ctx.t("g1a.cpr_change"), "value": (now - then) / then if then else None, "kind": "pct"}]
         tile_src = f"{src}, {ad['_source']}"
+    else:
+        tiles, tile_src = tiles + _sum_tiles(ctx, d, ad), _sum_source(d, ad, src)
     blocks.append({"kind": "tiles", "data": ctx.ds.add(ctx.t("g1a.title"), tile_src,
                                                        ctx.tile_columns(), tiles)})
     rows = [{"metric": ctx.label("metric", k), "best": v[0], "latest": v[1], "kind": "pct" if k in RATES else "num"}
@@ -390,32 +411,10 @@ def _voice(ctx: Context) -> list[dict]:
     return [{"kind": "media", "title": ctx.t("voice.title"), "items": items}] if items else []
 
 
-def _small(ctx: Context, rel: str) -> str:
-    """The video `rel` as the page shows it (issue #131 item 4): over the Artifact tool's 15 MB a file
-    (`organic_pages.gate.VIDEO_MAX_BYTES`), its 720p preview (`showcase/<stem>_720p.mp4`, made here when it is
-    missing, free and local, as Organic AI video's pages do), so the run page builds at G5 and every later check-in;
-    the full video stays in the run, listed by its path. A preview still over the limit is a Stop."""
-    from tm.organic_pages.gate import VIDEO, VIDEO_MAX_BYTES
-    path = ctx.inside(rel)
-    if (path is None or not path.is_file() or not rel.lower().endswith(VIDEO)
-            or path.stat().st_size <= VIDEO_MAX_BYTES or path.stem.endswith("_720p")):
-        return rel
-    from tm.tools import deliver   # ffmpeg is reached only for a video over the limit
-    preview = deliver.preview_of(ctx.run, path)
-    if not preview.is_file():
-        deliver.make_preview(ctx.run, path)
-    if preview.stat().st_size > VIDEO_MAX_BYTES:
-        raise Stop(f"{rel} is {path.stat().st_size / 1e6:.1f} MB, and even its 720p preview "
-                   f"({ctx.rel(preview)}, {preview.stat().st_size / 1e6:.1f} MB) is over the page's 15 MB a file, so "
-                   f"the run page cannot show it. Make a shorter or lighter preview (tm tool deliver preview), or give "
-                   f"the user the video's path; the run continues from the same place.")
-    return ctx.rel(preview)
-
-
 def _video(ctx: Context) -> list[dict]:
     out = []
     for before, after in review.pairs(ctx.run)[-4:]:
-        b, a = ctx.put(_small(ctx, before)), ctx.put(_small(ctx, after))
+        b, a = ctx.put(ctx.playable(before)), ctx.put(ctx.playable(after))
         if b and a:
             out.append({"kind": "pair", "title": ctx.t("video.pair"), "before": {"src": b, "caption": f"{ctx.t('video.before')}: {before}"},
                         "after": {"src": a, "caption": f"{ctx.t('video.after')}: {after}"}})

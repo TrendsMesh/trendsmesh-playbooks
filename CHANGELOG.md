@@ -38,6 +38,17 @@ What changed in each version of the TrendsMesh playbooks plugin.
   trends carried no update dates, the list said to stop while the fetch plan said to list more pages. Both now
   decide it the same way: which page to read next, which list to ask again without a filter, or that every trend is
   fetched again.
+- **Create an ad's page is built after an edit over 15 MB too.** A page could not hold a file over 15 MB, so once
+  the edit was bigger, no later page was built and everything went to chat. The page now plays a 720p preview of
+  such a video and names the full-size file's path with a Copy button; the file itself stays on your computer. The
+  run's last page shows what it spent too.
+- **The diagnosis of an ad with too little data shows its numbers.** The report had only the verdict, and G1a one
+  tile. Both now have the ad's spend, results of the 30 needed, cost per result, CPM and CTR, from its weekly rows
+  (the report its impressions and plays too). The report no longer says that no step is weak by design when the
+  structure was not judged.
+- **Model ads from TrendsMesh have their thumbnails on the concepts page.** `tm ad clips` looked for an `id`, and a
+  TrendsMesh answer names its videos by `asset_id`, so nothing was saved. An Ad Library ad with no picture now says
+  plainly that there is no thumbnail, only its link.
 
 ## 0.14.1
 

@@ -67,7 +67,7 @@ tr:last-child td { border-bottom: 0; }
 .src { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px;
        font-size: 12px; color: var(--ink-soft); }
 button { font: inherit; cursor: pointer; }
-.csv { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.csv, .copy-path { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
 
 /* charts: bars and best-vs-latest dots */
 .bars { display: grid; gap: 6px; }

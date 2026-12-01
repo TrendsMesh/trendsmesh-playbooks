@@ -9,6 +9,8 @@ Everything in it is read from the run's own files: run.json (the diagnosis, the 
 structural check stored with the diagnosis. Nothing is retyped, so every figure is Meta's as the run read it. The
 diagnosis keeps the ad it judged (its id, name and ranking numbers) and the two windows it was judged on (issue
 #171), so the report names the ad and shows its numbers even when the G1 answer or a later ranking does not match.
+An ad without both windows (too little data) has the sums of its weekly rows instead, with how many results it has
+and how many the rules need, and no verdict on its structure.
 
 The report is in the run's working language (issue #171): its words are the string table's `diagnosis.*` area
 (data/i18n/en.yaml), and a language whose table lacks one of them gets the English report with a warning saying what
@@ -22,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 from string import Template
 
-from tm import i18n, manifest, playbooks, state
+from tm import i18n, manifest, playbooks, r2, r2b, state
 from tm.runfolder import RunFolder
 
 SOURCE = "tm decide G1a do_not_refresh"
@@ -136,6 +138,10 @@ def _results(v: object) -> str:
     return f"{v:g}" if _num(v) else "?"
 
 
+def _count(v: object) -> str:
+    return f"{v:,.0f}" if _num(v) else "?"
+
+
 def _checked(tr: i18n.Translator, run: RunFolder, s: state.RunState, d: dict | None) -> str:
     name, cand, ranking = _chosen(run, s, d)
     kept = _kept(d) or {}
@@ -152,12 +158,25 @@ def _checked(tr: i18n.Translator, run: RunFolder, s: state.RunState, d: dict | N
         lines.append("- " + tr(f"{AREA}.ranked", ranking=ranked["ranking"], rank=ranked["rank"], value=_money(value)))
     elif _num(value):
         lines.append("- " + tr(f"{AREA}.in_ranking", ranking=ranked["ranking"], value=_money(value)))
+    windows = []
     for which in ("peak", "latest"):
         w, src = _window(run, which, d, cand, ranking)
         if w:
+            windows.append(which)
             lines.append("- " + tr(f"{AREA}.window", label=tr(f"{AREA}.{which}"), start=w.get("start"),
                                    stop=w.get("stop"), spend=_money(w.get("spend")), results=_results(w.get("results")),
                                    cpr=_money(_cpr(w)), source=src))
+    numbers = r2.ad_numbers(d, cand)
+    h = numbers["history"]
+    if h and len(windows) < 2:            # no two windows to compare: the sums of its weekly rows (issue #171)
+        lines.append("- " + tr(f"{AREA}.history", start=h.get("start"), stop=h.get("stop"), spend=_money(h.get("spend")),
+                               results=_results(h.get("results")), cpr=_money(_cpr(h)),
+                               impressions=_count(h.get("impressions")), plays=_count(h.get("plays")),
+                               ctr=_value("ctr", h.get("ctr")), cpm=_money(h.get("cpm")),
+                               source=ranked.get("ranking") or ranking))
+    if d.get("too_little_data") and _num(numbers["results"]):
+        key = "too_few_results" if numbers["results"] < numbers["needed"] else "no_earlier_window"
+        lines.append("- " + tr(f"{AREA}.{key}", results=_results(numbers["results"]), needed=numbers["needed"]))
     ratio = (d.get("account_check") or {}).get("account_ratio")
     if _num(ratio):
         lines.append("- " + tr(f"{AREA}.account_ratio", ratio=f"{ratio:.2f}"))
@@ -186,11 +205,15 @@ def _shows(tr: i18n.Translator, d: dict | None, why: str) -> str:
                        _value("ctr", lad["latest"].get(k))) for k in lad["peak"]]
         parts.append("")
     found = d.get("structural")
-    if isinstance(found, dict):
+    if d.get("too_little_data"):          # no verdict on the structure of an ad with too little data (issue #171)
+        parts.append("- " + tr(f"{AREA}.structural_too_little"))
+    elif isinstance(found, dict):
         if found.get("structural"):
             seg = found.get("segment_s") or []
             at = tr(f"{AREA}.structural_at", start=f"{seg[0]:g}", stop=f"{seg[1]:g}") if len(seg) == 2 else ""
             parts.append("- " + tr(f"{AREA}.structural_weak", step=found.get("step"), at=at))
+        elif len(found.get("uploads") or []) < r2b.MIN_UPLOADS:   # too few plays: nothing was judged
+            parts.append("- " + tr(f"{AREA}.structural_few", n=r2b.MIN_UPLOADS))
         else:
             parts.append("- " + tr(f"{AREA}.structural_none"))
     else:
@@ -202,12 +225,11 @@ def _shows(tr: i18n.Translator, d: dict | None, why: str) -> str:
     return "\n".join(parts)
 
 
-def _why(tr: i18n.Translator, block) -> str:
+def _why(tr: i18n.Translator, block, needed: int) -> str:
     """Why the run did not refresh, in the report's language (the kind of `flow._blocking`'s answer)."""
     kind = getattr(block, "kind", None)
     if kind == "too_little_data":
-        from tm import r1   # a leaf: it imports nothing of the flow
-        return tr(f"{AREA}.why.too_little_data", n=r1.WinnerCfg().min_results)
+        return tr(f"{AREA}.why.too_little_data", n=needed)
     return tr(f"{AREA}.why.{kind}") if kind in _WHY else tr(f"{AREA}.why.declined")
 
 
@@ -241,13 +263,15 @@ def write(run: RunFolder) -> Path:
     d = s.diagnosis if isinstance(s.diagnosis, dict) else None
     tr = i18n.translator(language(run).lang)
     block = flow._blocking(s)
-    name, _, _ = _chosen(run, s, d)
+    name, cand, _ = _chosen(run, s, d)
+    needed = r2.ad_numbers(d, cand)["needed"]
     h = lambda key: tr(f"{AREA}.heading_{key}")   # noqa: E731
     text = _template().substitute(
         title=tr(f"{AREA}.title", ad=name or tr(f"{AREA}.unnamed_ad")),
         written=tr(f"{AREA}.written", when=datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")),
         heading_checked=h("checked"), heading_shows=h("shows"), heading_fix=h("fix"), heading_spent=h("spent"),
-        checked=_checked(tr, run, s, d), shows=_shows(tr, d, _why(tr, block)), fix=_fix(tr, d, s, block is not None),
+        checked=_checked(tr, run, s, d), shows=_shows(tr, d, _why(tr, block, needed)),
+        fix=_fix(tr, d, s, block is not None),
         spent=_spent(tr, s))
     target = run.next_version("04_final", "diagnosis_report", "md")
     run.assert_writable(target)

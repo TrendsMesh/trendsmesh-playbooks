@@ -12,6 +12,7 @@ from tm import page
 from tm.run_page.template import Datasets
 from tm.run_page.words import PREFIX, has, label, plural, t
 from tm.runfolder import RunFolder
+from tm.stops import Stop
 
 MEDIA_EXT = (".mp4", ".mov", ".webm", ".m4v", ".mp3", ".wav", ".m4a", ".aac", ".ogg",
              ".png", ".jpg", ".jpeg", ".webp", ".gif")
@@ -107,3 +108,37 @@ class Context:
             shutil.copyfile(path, target)
         self._put[key] = served
         return served
+
+    def playable(self, rel: str) -> str:
+        """The video `rel` as the page plays it (issues #131 item 4 and #182): over the Artifact tool's 15 MB a file
+        (`organic_pages.gate.VIDEO_MAX_BYTES`), its 720p preview (`showcase/<stem>_720p.mp4`, made here when it is
+        missing, free and local, as Organic AI video's pages do), so the run page builds at that check-in and every
+        later one; the full video stays in the run. Any other file is itself. A preview still over the limit is a
+        Stop."""
+        from tm.organic_pages.gate import VIDEO, VIDEO_MAX_BYTES   # the organic pages load this module
+        path = self.inside(rel)
+        if (path is None or not rel.lower().endswith(VIDEO) or path.stat().st_size <= VIDEO_MAX_BYTES
+                or path.stem.endswith("_720p")):
+            return rel
+        from tm.tools import deliver   # ffmpeg is reached only for a video over the limit
+        preview = deliver.preview_of(self.run, path)
+        if not preview.is_file():
+            deliver.make_preview(self.run, path)
+        if preview.stat().st_size > VIDEO_MAX_BYTES:
+            raise Stop(f"{rel} is {path.stat().st_size / 1e6:.1f} MB, and even its 720p preview "
+                       f"({self.rel(preview)}, {preview.stat().st_size / 1e6:.1f} MB) is over the page's 15 MB a file, "
+                       f"so the run page cannot show it. Make a shorter or lighter preview (tm tool deliver preview), "
+                       f"or give the user the video's path; the run continues from the same place.")
+        return self.rel(preview)
+
+    def play(self, rel: str) -> dict | None:
+        """The media item of the run file `rel`, put on the page: `{"src"}`, and for a video played as its preview
+        `full`, the full-size file's run path, which the page names with a Copy button (issue #182); None when it
+        is not a media file of the run."""
+        if self.inside(rel) is None:
+            return None
+        shown = self.playable(rel)
+        served = self.put(shown)
+        if served is None:
+            return None
+        return {"src": served, **({"full": rel.replace("\\", "/")} if shown != rel else {})}
