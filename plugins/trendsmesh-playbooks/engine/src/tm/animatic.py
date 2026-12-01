@@ -596,13 +596,14 @@ def content(brief: dict, concept: dict) -> str:
             lines.append(f"- Seen: {_says(b['see'])}")
         if b.get("hear"):
             lines.append(f"- Heard: {_says(b['hear'])}")
-        texts = [x for x in anim.get("texts") or [] if isinstance(x, (dict, str))]
-        for x in texts:
+        drawn = False
+        for x in [x for x in anim.get("texts") or [] if isinstance(x, (dict, str))]:
             words, where = (x, "center") if isinstance(x, str) else (x.get("str"), x.get("style") or "center")
             at = "" if isinstance(x, str) or x.get("at") is None else f", from {x['at']:g} s"
             if _says(words):
                 lines.append(f'- On screen, word for word: "{_says(words)}" ({where}{at})')
-        if not texts and b.get("ost"):
+                drawn = True
+        if not drawn and _says(b.get("ost")):           # #155: the beat's own line, when its texts say nothing
             lines.append(f'- On screen, word for word: "{_says(b["ost"])}"')
     return "\n".join(lines)
 

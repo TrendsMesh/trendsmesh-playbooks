@@ -287,6 +287,26 @@ def test_the_style_step_writes_the_brief_a_poster_and_a_prompt_per_concept(run, 
     assert "C1_style_v01.js" in out["message"] and "--render" in out["message"]
 
 
+@pytest.mark.parametrize("animatic_block", [
+    None, {}, {"label": "Hook"}, {"texts": []}, {"texts": None},
+    {"texts": [{"style": "top"}]}, {"texts": [{"style": "top", "str": "  "}]}, {"texts": [{}, {"str": ""}]}])
+def test_a_beat_with_only_its_ost_is_drawn_with_it(animatic_block):
+    """Issue #155: on-screen text set only as `ost` (or beside `texts` that say nothing) is in the build prompt."""
+    beat = {"t0": 0, "t1": 3, "see": "A jar", "hear": "", "ost": "Watch  this", "ost_strong": True}
+    if animatic_block is not None:
+        beat["animatic"] = animatic_block
+    said = animatic.content({}, {"id": "C1", "title": "A", "beats": [beat]})
+    assert said.count('- On screen, word for word: "Watch this"') == 1
+    assert said.count("On screen, word for word") == 1                # no blank text asked for beside it
+
+
+def test_a_beats_texts_are_drawn_instead_of_its_ost_and_a_blank_ost_draws_none():
+    beat = {"t0": 0, "t1": 3, "ost": "The whole line", "animatic": {"texts": [{"style": "top", "str": "The line"}]}}
+    said = animatic.content({}, {"id": "C1", "title": "A", "beats": [beat, {"t0": 3, "t1": 5, "ost": "  "}]})
+    assert 'word for word: "The line" (top)' in said and "The whole line" not in said
+    assert said.count("On screen, word for word") == 1
+
+
 def test_the_style_step_refuses_render_and_an_unknown_style(run, capsys):
     code, out = _cli(capsys, "brief", "animatic", "--run", str(run.path), "--style", "auto", "--render")
     assert code == 1 and "--style" in out["message"]

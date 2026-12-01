@@ -713,7 +713,14 @@
             "ost": "Nobody tells you this about your starter",
             "ost_strong": true,
             "animatic": {
-              "label": "Hook"
+              "label": "Hook",
+              "texts": [
+                {
+                  "style": "top",
+                  "str": "Nobody tells you this about your starter",
+                  "at": 0
+                }
+              ]
             }
           },
           {
@@ -723,7 +730,24 @@
             "hear": "The three things that matter.",
             "ost": "1. Warm water 2. Same time 3. Mark the jar",
             "animatic": {
-              "label": "Steps"
+              "label": "Steps",
+              "texts": [
+                {
+                  "style": "box",
+                  "str": "1. Warm water",
+                  "at": 3
+                },
+                {
+                  "style": "box",
+                  "str": "2. Same time",
+                  "at": 10
+                },
+                {
+                  "style": "box",
+                  "str": "3. Mark the jar",
+                  "at": 17
+                }
+              ]
             }
           },
           {
@@ -734,7 +758,14 @@
             "ost": "Follow for the loaf",
             "ost_strong": true,
             "animatic": {
-              "label": "End"
+              "label": "End",
+              "texts": [
+                {
+                  "style": "cta",
+                  "str": "Follow for the loaf",
+                  "at": 25
+                }
+              ]
             }
           }
         ],
@@ -907,7 +938,14 @@
             "ost": "One loaf, one normal day",
             "ost_strong": true,
             "animatic": {
-              "label": "Hook"
+              "label": "Hook",
+              "texts": [
+                {
+                  "style": "center",
+                  "str": "One loaf, one normal day",
+                  "at": 0
+                }
+              ]
             }
           },
           {
@@ -917,7 +955,24 @@
             "hear": "",
             "ost": "8:00 mix, 12:00 fold, 18:00 bake",
             "animatic": {
-              "label": "The day"
+              "label": "The day",
+              "texts": [
+                {
+                  "style": "box",
+                  "str": "8:00 mix",
+                  "at": 4
+                },
+                {
+                  "style": "box",
+                  "str": "12:00 fold",
+                  "at": 14
+                },
+                {
+                  "style": "box",
+                  "str": "18:00 bake",
+                  "at": 24
+                }
+              ]
             }
           },
           {
@@ -928,7 +983,14 @@
             "ost": "Your turn this week",
             "ost_strong": true,
             "animatic": {
-              "label": "End"
+              "label": "End",
+              "texts": [
+                {
+                  "style": "cta",
+                  "str": "Your turn this week",
+                  "at": 34
+                }
+              ]
             }
           }
         ],
