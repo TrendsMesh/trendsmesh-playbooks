@@ -273,6 +273,65 @@ try { throw 'no network' } catch { Write-Host "Error: 'https://github.com/x.zip'
         Fail "tm.cmd without pixi must try again and say why: $out"
     }
     Remove-Item Env:TM_PLUGIN_ROOT, Env:TM_PLUGIN_DATA
+    # tm.cmd hands every argument over unchanged (issue #151: powershell -File splits -c:v into -c and v). pixi.exe is
+    # a stub that writes its arguments down, one [argument] a line, and exits with TM_STUB_RC (the probe: 0).
+    $ad = Join-Path $tmp 'args data'
+    $null = Fake-Python $ad
+    New-Item -ItemType Directory -Force -Path (Join-Path $ad 'pixi\bin') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $ad 'pixi\base-installed'), "$root`n")
+    Add-Type -OutputType ConsoleApplication -OutputAssembly (Join-Path $ad 'pixi\bin\pixi.exe') -TypeDefinition @'
+using System;
+using System.IO;
+public static class StubPixi {
+    public static int Main(string[] args) {
+        if (Array.IndexOf(args, "import ssl,_hashlib,_queue") >= 0) return 0;
+        string[] lines = new string[args.Length];
+        for (int i = 0; i < args.Length; i++) lines[i] = "[" + args[i] + "]";
+        File.WriteAllLines(Environment.GetEnvironmentVariable("TM_STUB_OUT"), lines);
+        if (Environment.GetEnvironmentVariable("TM_CMD_ARGS") != null) return 99;
+        return int.Parse(Environment.GetEnvironmentVariable("TM_STUB_RC") ?? "0");
+    }
+}
+'@
+    $tm = Join-Path $root 'bin\tm.cmd'
+    $env:TM_PLUGIN_ROOT = $root
+    $env:TM_PLUGIN_DATA = $ad
+    $env:TM_STUB_OUT = Join-Path $tmp 'stub argv.txt'
+    function Assert-Argv([string]$What, [string[]]$Want) {
+        if ($script:rc -ne 0) { Fail "${What}: tm.cmd exited $($script:rc)" }
+        $got = @([IO.File]::ReadAllLines($env:TM_STUB_OUT))
+        $at = [Array]::IndexOf($got, '[-m]')
+        $got = @($got | Select-Object -Skip ($at + 2))
+        $wanted = @($Want | ForEach-Object { "[$_]" })
+        if (($got -join "`n") -cne ($wanted -join "`n")) { Fail "${What}: tm got $($got -join ' '), not $($wanted -join ' ')" }
+        Remove-Item -LiteralPath $env:TM_STUB_OUT
+    }
+    # From PowerShell, as the playbooks call it (the issue's own command).
+    $null = Invoke-Native { & $tm tool ffmpeg --run R --stage 03_wip --name t --ext mp4 --json -- -i 00_raw/in.mp4 -t 1 -map '[v]' -c:v libx264 -c:a copy }
+    Assert-Argv 'the ffmpeg call from PowerShell' @('tool', 'ffmpeg', '--run', 'R', '--stage', '03_wip', '--name', 't', '--ext', 'mp4',
+        '--json', '--', '-i', '00_raw/in.mp4', '-t', '1', '-map', '[v]', '-c:v', 'libx264', '-c:a', 'copy')
+    $turtle = -join [char[]](0x17C, 0xF3, 0x142, 0x77)   # a Polish word: this file stays ASCII
+    $null = Invoke-Native { & $tm run 'two words' 'a & b' '100% of it' '[v] [a]' "$turtle $turtle" --x=1 }
+    Assert-Argv 'words, signs and Polish from PowerShell' @('run', 'two words', 'a & b', '100% of it', '[v] [a]', "$turtle $turtle", '--x=1')
+    # From cmd: a script of its own, where a lone percent sign is written twice. No call: it would double each caret.
+    $caller = Join-Path $tmp 'caller.cmd'
+    [IO.File]::WriteAllText($caller, "@echo off`r`n`"$tm`" tool ffmpeg -- -c:v libx264 -c:a copy -map [v] `"`" `"two words`" `"100%%`" " +
+        "`"a & b`" `"a^b`" `"a | b`" `"<z>`" `"hi!`" `"{\`"k\`": \`"v\`"}`" a=b,c;d`r`n")
+    $null = Invoke-Native { & $caller }
+    Assert-Argv 'the call from cmd' @('tool', 'ffmpeg', '--', '-c:v', 'libx264', '-c:a', 'copy', '-map', '[v]', '', 'two words', '100%',
+        'a & b', 'a^b', 'a | b', '<z>', 'hi!', '{"k": "v"}', 'a=b,c;d')
+    # No arguments at all, with a TM_CMD_ARGS left over from somewhere: it is not used.
+    $env:TM_CMD_ARGS = 'left over'
+    $null = Invoke-Native { & $tm }
+    Remove-Item Env:TM_CMD_ARGS
+    Assert-Argv 'no arguments' @()
+    # tm's exit code passes: a warning (2), and a failure (7) the probe finds no block for.
+    foreach ($n in 2, 7) {
+        $env:TM_STUB_RC = "$n"
+        $null = Invoke-Native { & $tm doctor --json }
+        if ($script:rc -ne $n) { Fail "tm.cmd must pass exit code $n on, got $($script:rc)" }
+    }
+    Remove-Item Env:TM_PLUGIN_ROOT, Env:TM_PLUGIN_DATA, Env:TM_STUB_OUT, Env:TM_STUB_RC
     $env:CLAUDE_PLUGIN_DATA = $data
 
     # A data path with a double quote is not valid on Windows, so the sh test's quote case does not apply.

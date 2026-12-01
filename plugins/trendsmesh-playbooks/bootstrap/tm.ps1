@@ -1,6 +1,14 @@
 # Runs the TrendsMesh engine (Windows) on the base tier's venv inside the plugin's pixi environment. Arguments pass
-# through unchanged.
-$tmArgs = @($args)   # kept apart: dot-sourcing install-python.ps1 below sets $args of its own
+# through unchanged: tm.cmd hands over the text cmd got in TM_CMD_ARGS, and that same text goes on pixi's command line
+# (below), so no PowerShell reads, splits or quotes it again (issue #151). Run without tm.cmd (the tests), the script's
+# own arguments are quoted the way Windows programs read them.
+$tail = $env:TM_CMD_ARGS
+Remove-Item Env:TM_CMD_ARGS -ErrorAction SilentlyContinue   # tm, and any tm it starts, never sees it
+if ($null -eq $tail) {
+    $tail = (@($args) | ForEach-Object {
+        if ($_ -and "$_" -notmatch '[\s"]') { "$_" } else { '"' + ("$_" -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+    }) -join ' '
+}
 $root = $env:TM_PLUGIN_ROOT
 $data = $env:TM_PLUGIN_DATA
 if (-not $root -or -not $data) {
@@ -112,8 +120,20 @@ if (-not $ready) {
 # itself when it got far enough to run (exit 86 here); any other failure gets one probe in the
 # same environment, and a block shows as the number or as Windows' own words for it.
 $env:TM_BLOCK_EXIT = '86'
-& $pixi run --frozen --manifest-path $manifest -e base $python -m tm @tmArgs
-$code = $LASTEXITCODE
+$start = New-Object System.Diagnostics.ProcessStartInfo
+$start.FileName = $pixi
+# As text, not as a list: Windows PowerShell 5.1 drops an empty argument and the quotes inside one.
+$start.Arguments = "run --frozen --manifest-path `"$manifest`" -e base `"$python`" -m tm $tail"
+$start.UseShellExecute = $false   # pixi gets this process's own stdin, stdout and stderr
+$start.WorkingDirectory = (Get-Location -PSProvider FileSystem).ProviderPath
+$code = 1
+try {
+    $p = [System.Diagnostics.Process]::Start($start)
+    $p.WaitForExit()
+    $code = $p.ExitCode
+} catch {
+    [Console]::Error.WriteLine("tm: pixi did not start: $($_.Exception.Message)")
+}
 Remove-Item Env:TM_BLOCK_EXIT -ErrorAction SilentlyContinue
 if ($code -eq 86) { exit 1 }
 if ($code -eq 0 -or $code -eq 2) { exit $code }

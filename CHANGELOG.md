@@ -7,6 +7,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **On Windows, a video step no longer stops now and then on "Expecting ',' delimiter".** ffprobe, which reads a
   video's size and length, sometimes answered without its last line, and the step stopped with that error. The
   answer is now read again (3 times at most), and when it still can't be read, the step says so plainly.
+- **On Windows, ffmpeg options such as `-c:v` and `-c:a` work when tm runs from PowerShell or cmd.** PowerShell
+  split them in two (`-c` and `v`), so the step stopped with ffmpeg's error. tm now gets every argument as it was
+  written, with its quotes, spaces and empty values.
 
 ## 0.14.1
 

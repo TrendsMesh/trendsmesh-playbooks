@@ -107,6 +107,9 @@ printf '#!/bin/sh\necho "Error: no such environment" >&2\nexit 1\n' > "$CLAUDE_P
 out=$(sh "$HERE/session-start.sh" 2>/dev/null)
 [ "$out" = "$LINE" ] || fail "any other failure of the due check stays silent: $out"
 
+# tm.cmd never puts its arguments on powershell's own command line (issue #151; test-bootstrap.ps1 runs it).
+! grep -i '^powershell' "$ROOT/bin/tm.cmd" | grep -qF '%*' || fail "tm.cmd must keep its arguments out of PowerShell's parsing"
+
 # tm.ps1 runs the same probe as bin/tm (below); pwsh runs it here with a stub pixi.exe.
 if [ -z "${PWSH:-}" ] && command -v pwsh >/dev/null 2>&1; then PWSH=pwsh; fi
 if [ -n "${PWSH:-}" ]; then
@@ -143,6 +146,31 @@ STUB
   [ "$rc" = 1 ] && ! grep -q probe "$PD/pixi/bin/calls" || fail "tm.ps1: tm said the block itself (86): exit 1, no probe ($rc)"
   rc=0; ps TM_STUB_RC=2 2> "$TMP/err" || rc=$?
   [ "$rc" = 2 ] && ! grep -q probe "$PD/pixi/bin/calls" || fail "tm.ps1: a warning (2) passes with no probe ($rc)"
+  # tm.cmd hands its arguments over in TM_CMD_ARGS, as it got them, and tm.ps1 puts them on the command line unchanged
+  # (issue #151: PowerShell's -File splits -c:v into -c and v). tm itself never sees TM_CMD_ARGS.
+  cat > "$PD/pixi/bin/pixi.exe" <<'STUB'
+#!/bin/sh
+for a in "$@"; do printf '[%s]\n' "$a"; done > "$(dirname "$0")/argv"
+printf '%s' "${TM_CMD_ARGS-unset}" > "$(dirname "$0")/leaked"
+exit "${TM_STUB_RC:-0}"
+STUB
+  argv() { sed -n '/^\[-m\]$/,$p' "$PD/pixi/bin/argv" | sed 1,2d; }   # after "-m tm"
+  ps TM_CMD_ARGS='tool ffmpeg --ext mp4 -- -map [v] -map "[0:a]" -c:v libx264 -c:a copy "two words" "" "100%" "a & b" "a^b" "{\"k\": \"v\"}" "x""y" żółw' \
+    || fail "tm.ps1 with TM_CMD_ARGS failed"
+  want=$(printf '[%s]\n' tool ffmpeg --ext mp4 -- -map '[v]' -map '[0:a]' -c:v libx264 -c:a copy 'two words' '' '100%' 'a & b' 'a^b' '{"k": "v"}' 'x"y' żółw)
+  [ "$(argv)" = "$want" ] || fail "tm.ps1 changed tm.cmd's arguments: $(argv)"
+  [ "$(cat "$PD/pixi/bin/leaked")" = unset ] || fail "tm must not inherit TM_CMD_ARGS: $(cat "$PD/pixi/bin/leaked")"
+  grep -qxF "[$PV/Scripts/python.exe]" "$PD/pixi/bin/argv" || fail "tm.ps1 must run the base venv's python: $(cat "$PD/pixi/bin/argv")"
+  # Run by itself (no tm.cmd, no TM_CMD_ARGS) it passes its own arguments on; a path with a space ends in a backslash.
+  env -u TM_CMD_ARGS TM_PLUGIN_ROOT="$ROOT" TM_PLUGIN_DATA="$PD" $PWSH -NoProfile -File "$HERE/tm.ps1" run 'two words' '' 'a"b' 'C:\my dir\' \
+    || fail "tm.ps1 with its own arguments failed"
+  [ "$(argv)" = "$(printf '[%s]\n' run 'two words' '' 'a"b' 'C:\my dir\')" ] || fail "tm.ps1 changed its own arguments: $(argv)"
+  rc=0; ps TM_CMD_ARGS=doctor TM_STUB_RC=2 || rc=$?
+  [ "$rc" = 2 ] || fail "tm.ps1 must pass tm's exit code on ($rc)"
+  chmod -x "$PD/pixi/bin/pixi.exe"
+  rc=0; ps 2> "$TMP/err" || rc=$?
+  [ "$rc" = 1 ] && grep -qF 'tm: pixi did not start: ' "$TMP/err" || fail "a pixi that does not start must fail and say why ($rc): $(cat "$TMP/err")"
+  chmod +x "$PD/pixi/bin/pixi.exe"
 fi
 
 fi  # not Windows
