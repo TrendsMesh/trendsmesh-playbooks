@@ -205,8 +205,8 @@ describe a step's work, read its section in `references/flow.md` (the `ref`): ne
   to the new total, then `tm budget approve` (`flow.md#e2`, "Paying for a redo").
 - **Done:** an idea run's report gives the proposals page's link (or its local `index.html`),
   what was picked and why, and the production runs started. A production run's report gives the
-  script page's link (an AI video: the delivery page's), the Markdown download (the upload copy
-  and the cover), the posting kit in short, how to post (H1), what was spent against what was
+  script page's link (an AI video: the delivery page's), the Markdown download (the upload copy's
+  path and the cover), the posting kit in short, how to post (H1), what was spent against what was
   approved, what was not checked, and every decision taken by rule with its data.
 - **"Plan my week of videos"**: a week run (`outputs: ["weekly_plan"]`). The first week asks the intake
   with the weekly questions (`flow.md#a0`); each later week starts after the last one (`tm run new

@@ -739,7 +739,7 @@ organic:
     styles_suggested: suggested above
     styles_play: Play
     # issue 129: on the ideas page the gallery is shown once, under the ideas; each idea names its style in a list
-    styles_browse: Click a poster to see it move. To use a style for an idea, choose it in that idea's list.
+    styles_sheet: "The number on each picture is the style's. To use a style for an idea, choose it in that idea's list."
     styles_other: "Or another of our styles (all of them under the ideas):"
     styles_choose: Choose a style…
     risk_from: "Highest risk: {risk}, in {production} ({weight})"
@@ -821,6 +821,10 @@ organic:
     cap_text_style: "The captions and the overlays, as the edit will draw them: accept, or say what to change"
     cap_text_set: "The {look} text set, as the edit will draw it: pick one, or say what to change"
     cap_contact: QA contact sheet of {take}
+    cap_beat: "Beat {n}, {at} s"
+    path_final: "The video on your computer:"
+    path_upload: "The copy to upload:"
+    path_file: "On your computer, not on this page:"
     dl_video: video (1080p)
     dl_cover: cover
     # the cover's file name part: plain letters (a file name)

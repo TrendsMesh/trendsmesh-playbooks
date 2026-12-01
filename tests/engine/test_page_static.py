@@ -113,11 +113,14 @@ def test_the_ideas_page_loads_the_style_catalogue_once_as_a_script(tmp_path, mon
     s = atlas_prompt.styles()[0]
     assert s["description"] not in html and "fetch(" not in (folder / static.served("styles.js")).read_text()
     assert html.count(f'<script src="{static.served("styles.js")}"></script>') == 1
-    assert html.index('class="sty-slot"') < html.index(static.served("styles.js")) < html.index(static.served("page.js"))
+    assert html.index("data-names") < html.index(static.served("styles.js")) < html.index(static.served("page.js"))
     js = (folder / static.served("styles.js")).read_text(encoding="utf-8")
     data = json.loads(re.match(r"window\.TM_STYLES = (.*?);\n", js).group(1))
     assert sum(len(g["styles"]) for g in data) == len(atlas_prompt.styles())
-    assert all((folder / x[k]).is_file() for g in data for x in g["styles"] for k in ("poster", "loop"))
+    sheet = folder / static.served("style-catalogue.jpg")                  # every style in one picture (issue #152)
+    assert sheet.read_bytes() == (atlas_prompt.PREVIEWS / "00_catalogue.jpg").read_bytes() == static.content(
+        "style-catalogue.jpg")
+    assert len(list((folder / "assets/media/styles").iterdir())) == 3      # the suggested styles' frames
     assert data == styles.catalogue()
 
 
@@ -127,7 +130,7 @@ BROWSER = atlas.find_browser()
 DRIVE = """<script>setTimeout(() => {
   const css = getComputedStyle(document.body);
   document.body.setAttribute('data-result', JSON.stringify({
-    background: css.backgroundColor, tiles: document.querySelectorAll('.sty-tile').length,
+    background: css.backgroundColor, tiles: document.querySelectorAll('.sty-tile').length, names: document.querySelectorAll('.sty-names li').length,
     options: document.querySelectorAll('select[data-or] option').length, styles: (window.TM_STYLES || []).length,
     radios: Array.from(document.querySelectorAll('.sty-all input[type=radio]')).map(r => r.value),
     js: document.documentElement.className, reportCss: getComputedStyle(document.querySelector('.report') || document.body).display}));
@@ -159,7 +162,7 @@ def test_a_local_build_opened_as_a_file_loads_its_fixed_parts(tmp_path, monkeypa
     assert _open(folder)["background"] == "rgb(255, 244, 230)"            # theme.css's --cream
     _, folder = _ideas(tmp_path / "b", monkeypatch)
     got = _open(folder)
-    assert got["styles"] > 0 and got["tiles"] == len(atlas_prompt.styles())
+    assert got["styles"] > 0 and got["tiles"] == 0 and got["names"] == len(atlas_prompt.styles())
     assert got["options"] == len(atlas_prompt.styles()) - 2 + 1           # every other style, and "Choose a style"
     assert got["radios"] == []                                             # the gallery drawn once has no radio
     import test_style_order as so

@@ -6,6 +6,9 @@
 // Writes data/styles/previews/NN_<styleId>.jpg, NN_<styleId>.mp4 and previews.json (one entry per style: the files,
 // their sizes, the poster time, the loop window and the hash of the module + card it was made from). Re-run it after a
 // style's module or card changes: a style whose hash still matches is skipped.
+// Then, when a poster changed, the contact sheet of every poster with its number, 00_catalogue.jpg, and catalogue.json
+// (the sheet's file and the sha256 of the posters it was made from): the published ideas page shows it in place of the
+// 49 loops (issue #152).
 //
 // The best moment: the card's previewAt if it has one ({ poster: t, loop: t0 }), else the beat named like a key
 // number ("number", "stat", "%"), else the title beat, at the style's own storyboard still time for that beat
@@ -64,6 +67,34 @@ const browser = await puppeteer.launch({ executablePath: browserPath, headless: 
 const tmp = join(tmpdir(), "tm-previews-" + process.pid);
 mkdirSync(tmp, { recursive: true });
 const report = [];
+
+// The catalogue's contact sheet: every poster in a 10-wide grid, its number on it, at most SHEET_KB.
+const SHEET_KB = 250, COLS = 10, CELL = [112, 199];
+async function sheet() {
+  const posters = cards.map((c) => `${pad(c.order)}_${c.styleId}.jpg`);
+  const h = createHash("sha256");
+  for (const f of posters) h.update(readFileSync(join(OUT, f)));
+  const posterHash = h.digest("hex"), jsonPath = join(OUT, "catalogue.json"), jpg = join(OUT, "00_catalogue.jpg");
+  if (!FORCE && existsSync(jpg) && existsSync(jsonPath) && JSON.parse(read(jsonPath)).posters_sha256 === posterHash) return { skipped: true };
+  const cells = cards.map((c, i) => `<div class="c"><img src="data:image/jpeg;base64,${readFileSync(join(OUT, posters[i])).toString("base64")}"><b>${c.order}</b></div>`).join("");
+  const html = join(tmp, "sheet.html");
+  writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#fff}#s{display:grid;grid-template-columns:repeat(${COLS},${CELL[0]}px);gap:4px;padding:4px;width:max-content}.c{position:relative;width:${CELL[0]}px;height:${CELL[1]}px}.c img{width:100%;height:100%;object-fit:cover;display:block}.c b{position:absolute;left:0;top:0;background:#111;color:#fff;font:700 17px/1 Arial,sans-serif;padding:4px 6px}</style><div id="s">${cells}</div>`);
+  const p = await browser.newPage();
+  await p.setViewport({ width: 1300, height: 1200 });
+  await p.goto(pathToFileURL(html).href, { waitUntil: "load" });
+  await p.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
+  const png = join(tmp, "sheet.png");
+  await (await p.$("#s")).screenshot({ path: png });
+  await p.close();
+  for (let q = 3; q <= 14; q++) {
+    await run(FFMPEG, ["-y", "-loglevel", "error", "-i", png, "-q:v", String(q), jpg]);
+    if (statSync(jpg).size <= SHEET_KB * 1024) break;
+  }
+  writeFileSync(jsonPath, JSON.stringify({ file: "00_catalogue.jpg", styles: cards.length, columns: COLS, posters_sha256: posterHash }, null, 1) + "\n");
+  return { kb: Math.round(statSync(jpg).size / 1024) };
+}
+
+let made;
 try {
   for (const card of wanted) {
     const stem = `${pad(card.order)}_${card.styleId}`;
@@ -141,6 +172,7 @@ try {
     report.push({ style: stem, ...manifest[card.styleId], page_errors: errors.slice(0, 5) });
     console.log(JSON.stringify(report.at(-1)));
   }
+  made = await sheet();
 } finally {
   await browser.close();
   rmSync(tmp, { recursive: true, force: true });
@@ -148,5 +180,5 @@ try {
 const sorted = Object.fromEntries(Object.entries(manifest).sort((a, b) => a[1].order - b[1].order));
 writeFileSync(manifestPath, JSON.stringify(sorted, null, 1) + "\n");
 const all = Object.values(sorted);
-console.log(JSON.stringify({ styles: all.length, made: report.filter((r) => !r.skipped).length,
+console.log(JSON.stringify({ styles: all.length, made: report.filter((r) => !r.skipped).length, sheet: made,
   total_kb: all.reduce((a, e) => a + e.poster_kb + e.loop_kb, 0), errors: report.filter((r) => r.page_errors?.length).map((r) => r.style) }));

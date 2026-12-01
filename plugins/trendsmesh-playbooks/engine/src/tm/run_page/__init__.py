@@ -323,7 +323,7 @@ def model(run: RunFolder, folder: Path | None, *, local: bool) -> tuple[dict, di
     words.reset()
     pl = words.page_lang(run)          # the run's working language, or English while its table is not translated
     lang = pl.lang
-    ctx = Context(run, folder, lang)
+    ctx = Context(run, folder, lang, local=local)
     cat = _catalogue(run)
     decided = _latest_decisions(run)
     component = COMPONENTS.get(s.playbook, lambda c, cid: [])

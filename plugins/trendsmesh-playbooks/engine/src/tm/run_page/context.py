@@ -19,8 +19,9 @@ _VERSION = re.compile(r"_v(\d+)$")
 
 
 class Context:
-    def __init__(self, run: RunFolder, folder: Path | None, lang: str):
+    def __init__(self, run: RunFolder, folder: Path | None, lang: str, *, local: bool = False):
         self.run, self.folder, self.lang = run, folder, lang
+        self.local = local                 # a page opened as a file, never published
         self.ds = Datasets()
         self._put: dict[str, str] = {}
         self.chat: list[str] = []          # the answers an open stage takes in chat (issue #134), by its component

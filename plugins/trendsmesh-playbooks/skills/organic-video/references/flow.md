@@ -498,9 +498,11 @@ Read `rules.md` (OV2 to OV5, OV14) and `lessons.md` (lessons 3 to 5, 20, 21) fir
    type). Per idea the stage asks produce / maybe later / skip, the output, how involved (the three
    levels), the platforms, the taste answers and a note, with "Produce all" and a live count with the
    estimated cost. It also shows the look (a field the user may change), an animation's styles (each as a
-   playing loop with its name and its why, the channel's own style first and picked in advance, except for an
-   idea in another look, whose first suggested style is picked; then every
-   style by family, a loop playing on a click, any of them to pick instead), under the
+   frame with its name and its why, the channel's own style first and picked in advance, except for an
+   idea in another look, whose first suggested style is picked; then every style by family, its name
+   and description beside one picture of all 49, numbered, any of them to pick instead; the page holds
+   no video, so every file of it can be looked at before it is published, issue #152; the styles are
+   seen moving at D2 and in the storyboard), under the
    output what an AI video of the idea needs installed (size and time) when anything is missing, where
    the risk level comes from ("Highest risk: several characters, in AI footage (medium)"), and the video,
    the recipe, the risks, the cost and the trends behind it with their evidence videos. The build is C2's
@@ -1556,7 +1558,8 @@ earlier kit or the template instead. The kit records the document's date as `rul
 and `tm kit check` refuses a kit without it.
 
 1. The cover and the upload copy are made in G1. The delivery page makes the final's 720p
-   preview itself, as every page does for a video over 15 MB.
+   preview itself, as every page does for a video over 15 MB, and the frames it shows when that
+   preview is over 15 MB too.
 2. **The posting kit**, as `04_final/kits/<id>_kit_v01.json` (its fields: `posting-kit.md` section 6;
    `templates/posting_kit_template.md`), **in the audience language**, with `rules_read` (the
    document's date) and `search_phrase`: the hook's or the topic's own words from the run's trend data
@@ -1591,13 +1594,18 @@ and `tm kit check` refuses a kit without it.
    `03_wip/ask_final_edit.json` (`"checkin": "final_edit"`, a title such as "Your video: <title>",
    the question, the options `accept`, `redo`, `drop`), then `tm page build --run R --ask
    03_wip/ask_final_edit.json --json`: the delivery stage of the run page (the plugin's
-   `references/pages.md`, "The run page"; issue #60) with the final (its preview and the upload copy
-   to download), the cover JPG to download, the posting kit (per platform the texts to paste, each
+   `references/pages.md`, "The run page"; issue #60) with the final (its 720p preview when that is
+   under 15 MB, else the cover and a frame per beat), the exact path of the final MP4 and of the upload
+   copy on the user's computer, the cover JPG to download, the posting kit (per platform the texts to paste, each
    with its Copy button: one description with its hashtags, YouTube's title, description and tags;
    then "At posting", the steps with no Copy, and TikTok's search phrase to check in Creator Search
    Insights), the platform ticks ("Posting kit for": the user posts the video themselves) and the
    YouTube-thumbnail tick, and **every step**: all images with the pick marked, the raw takes with
-   their QA findings, the voiceover. Each item has Accept / Redo with a note / Drop. The build is
+   their QA findings, the voiceover. The published page holds at most that one video and no sound
+   (issue #152): the takes and renders are shown by their contact sheets, and the voiceover and the
+   music stay in the run folder, with each file's path on the page. A `--local` build plays them all.
+   **The build's `chat_answers` end with the final's exact path: say it in chat, whole, before the
+   question "Accept the final edit".** Each item has Accept / Redo with a note / Drop. The build is
    G4's step check (`final_page_built`): it is made from the latest final.
 2. **Publish it** to the run page's URL (`tm page link --run R --page run_page`; the first time a new
    artifact), an `Artifact` publish of the build's `artifact` with `capabilities` = the build's
@@ -1630,8 +1638,9 @@ There is no publishing tool (not supported yet): the user downloads and posts.
 
 1. **How to post**, in plain words, per ticked platform. **A script to film**: film it from the
    script (the shot list, the teleprompter lines, 2 to 3 takes), edit per the notes, then post with
-   the kit's text from the page (Copy buttons) and the Markdown download. **An AI video**: download
-   the upload copy and the cover JPG from the delivery page, then post in each app with the kit's
+   the kit's text from the page (Copy buttons) and the Markdown download. **An AI video**: take the
+   upload copy from its path on their computer (the delivery page gives it; say it in chat) and
+   download the cover JPG from the delivery page, then post in each app with the kit's
    text, **the AI label on** where the kit says so (TikTok's AI-generated content setting). When the
    trending sound replaces the whole track in the app, give them the video without sound: `tm tool
    deliver nosound --run R 04_final/<id>_final_vNN.mp4 --json`.

@@ -262,13 +262,13 @@ def _proposals(ctx: Context) -> list[dict]:
         leads = [_banner(lang), *leads]
     return [{"kind": "ov_proposals", "items": items, "levels": levels, "words": words, "leads": leads,
              "how": _w(lang, "page.how_proposals"), "assets": _first(ctx), "offer": offer,
-             "gallery": style_previews.gallery(ctx) if styled else [],
+             "gallery": bool(styled),
              "style_words": style_previews.words(lang) if styled else {}}]
 
 
 def _style_option(ctx: Context, o: dict) -> dict:
     """A suggested style as the page shows it (issue #116): the channel's own first under "Your channel's style" (its
-    words, or the card it picks, with the card's name), each one of ours with its loop and the agent's why."""
+    words, or the card it picks, with the card's name), each one of ours with its frame and the agent's why."""
     lang = ctx.lang
     card = o["style"]
     if o.get("channel"):
@@ -277,7 +277,7 @@ def _style_option(ctx: Context, o: dict) -> dict:
                                        style_previews.value(card) if card else "", o["why"]) if x)
     else:
         name, words = style_previews.value(card), o["why"]
-    return {"value": o["value"], "name": name, "words": words, **(style_previews.media(ctx, card) if card else {})}
+    return {"value": o["value"], "name": name, "words": words, **(style_previews.frame(ctx, card) if card else {})}
 
 
 def _tr(lang: str):
@@ -686,7 +686,7 @@ def _proposal_inputs(it: dict, b: dict) -> str:
     parts.append(_row(w["how"], _radios(f"ovp-l-{pid}", _path("level", pid), list(b["levels"].items()), d["level"],
                                         True, f'{w["how"]} {it["ID"]}')))
     parts.append(f'<p class="small soft ovp-auto" hidden>{E(w["hands_off_hint"])}</p>')
-    if it["styles"]:      # the suggested styles playing (issue #116), then any other from the gallery drawn once (#129)
+    if it["styles"]:      # the suggested styles (issue #116), then any other from the list under the ideas (#129)
         name, path = f"ovp-s-{pid}", _path("styles", pid)
         taken = {o["value"] for o in it["styles"]}
         parts.append(_row(w["style"], f'<div class="ovp-styles sty-picker" id="sty-{E(pid)}">'
@@ -760,7 +760,7 @@ def _proposals_html(b: dict, ds, lang: str, live: bool) -> str:
                    f'<h3>{E(it["type"])}: “{E(it["title"])}”</h3><div class="chips">{chips}</div>'
                    + (_proposal_inputs(it, b) if live else "") + _proposal_body(it, w) + "</article>")
     if live and b.get("gallery") and any(it["styles"] for it in b["items"]):   # once, under the ideas (issue #129)
-        out.append(style_previews.browse_html(b["style_words"]))
+        out.append(style_previews.sheet_html(b["style_words"]))
     return _assets(b) + f'<div class="ovp-list">{"".join(out)}</div>' + _tail(b)
 
 

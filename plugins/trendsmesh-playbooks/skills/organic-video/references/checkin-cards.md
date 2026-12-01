@@ -163,8 +163,9 @@ video is never regenerated without the user's word, and a redo runs once the pac
 with its cost and the user said yes (`flow.md#paying-for-a-redo`). F2 stays open after a redo, as F1
 does.
 
-**Accept the final edit** (`final_edit`, after G4). The run page's link (the delivery stage), then in chat: the
-final video (its length, its loudness), the cover and its words, the posting kit per platform
+**Accept the final edit** (`final_edit`, after G4). The run page's link (the delivery stage), then in chat: **the
+final MP4's exact path on their computer, whole** (the build's `chat_answers` end with it; the page shows it
+too), the final video (its length, its loudness), the cover and its words, the posting kit per platform
 (line 1, the hashtags, the AI label, the trending sound or the business alternative), the platform
 ticks and the YouTube-thumbnail tick, and every step that made it, with the picks and what was
 decided by rule. How to decide: Accept, Redo with a note, or Drop per item, the platforms ticked;
@@ -224,7 +225,7 @@ names (FLOWS.md section J; the plugin's words after it):
 | `script` (Hands-off) | delivered | the page version and the script file |
 | `script_draft` (Hands-off) | the pack's script as drafted (logged) | the pack version and its line count |
 | `taste` (Hands-off) | the profile's saved picks, else your pick, logged with the reason | the picks and why (the pack's `taste.why`) |
-| `images` (Just the big calls, Hands-off) | the rubric's pick; one automatic redo per item; the suggested text style | each item's pick and its reason against the rubric (`tm organic pick`); the text style approved by rule (`tm organic text approve --by rule`): the channel's saved set, else the first of the three suggested, saved for the channel (`tm brand text-style save`) |
+| `images` (Just the big calls, Hands-off) | the rubric's pick; one automatic redo per item; the suggested text style | each item's pick and its reason against the rubric (`tm organic pick`); the text style approved by rule (`tm organic text approve --by rule`): the channel's saved set, else the brand's, saved for the channel, else the first of the three suggested, saved for the channel (`tm brand text-style save`) |
 | `video` (Just the big calls, Hands-off) | the rubric's pick; a take that fails QA goes to the user (`fails_qa`) | each take's pick with its QA, or the findings that failed it |
 | `final_edit` (Hands-off) | delivered on the delivery page with every step | the page version and the final file |
 

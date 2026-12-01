@@ -18,6 +18,14 @@ What changed in each version of the TrendsMesh playbooks plugin.
   ad, was used for the channel's captions without a word. The images stage now shows the "Text set" item with the
   brand's set first, picked and marked "your brand's set", and two other sets beside it, drawn on your words: one
   click accepts, and the pick is saved for the channel.
+- **The ideas page is pictures only, so it can always be published as a link.** It carried the 49 styles' videos
+  (105 files for one idea), and Claude, which must look at every file it publishes, could refuse it. It now shows a
+  frame of each suggested style and one numbered picture of all the styles; you see a style move at the style,
+  voice and music step and in the storyboard.
+- **The final page holds one video at most, and says where the files are.** The published page keeps the final's
+  720p preview when it is under 15 MB, else its cover and a frame per beat. The takes are shown by their contact
+  sheets; the voiceover, the music and the upload copy stay on your computer, and the page and Claude give the
+  final video's exact path before you accept it.
 
 ## 0.14.1
 
