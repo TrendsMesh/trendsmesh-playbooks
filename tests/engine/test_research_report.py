@@ -13,6 +13,7 @@ the beauty data (Review Focus 4).
 
 import json
 import locale
+import re
 import shutil
 from datetime import date
 
@@ -20,7 +21,7 @@ import pytest
 import requests
 
 import beauty
-from tm import config, page, research_config, research_growth, research_map, research_report, trends
+from tm import config, i18n, page, research_config, research_growth, research_map, research_report, run_page, trends
 from tm.cli import main
 from tm.playbooks import TREND_RESEARCH
 from tm.run_page import static, template
@@ -672,3 +673,95 @@ def test_report_of_a_growth_file_from_before_the_rising_band_still_renders(tmp_p
     assert "Top 25% of all rising hooks" in text and "a hook among all 10 rising hooks" in text
     assert "<section id='hooks'>" not in text and "TrendsMesh lists" not in text
     assert "plugin" not in _read(folder / "report.json")
+
+
+# --- the CSV buttons (issue #158) -------------------------------------------------------------------------------
+
+def _page_data(text: str) -> dict:
+    return json.loads(text.split('<script type="application/json" id="tm-page">', 1)[1].split("</script>", 1)[0])
+
+
+def _buttons(text: str) -> list[str]:
+    return re.findall(r'<button class="csv" type="button" data-set="([^"]+)">', text)
+
+
+def _rows_of(data: dict, title: str) -> list[dict]:
+    """A dataset's rows by its title, each keyed by its columns' labels, as the CSV has them."""
+    d = next(d for d in data["datasets"].values() if d["title"] == title)
+    return [{c["label"]: r[c["key"]] for c in d["columns"]} for r in d["rows"]]
+
+
+def test_every_table_of_the_report_has_its_csv_button(tmp_path, capsys):
+    """Issue #158: the report declared `downloads` for CSV buttons it never had. Its tables and its picks are datasets
+    now, each with its own button, and the page and the publish declare the capability the buttons ask for."""
+    run, picks = _uroda(tmp_path)
+    growth = _read(run.path / "02_research" / "growth_v01.json")
+    growth["trends"].append(_row(SERUM, "Serum </script> z witaminą C", "act_now"))
+    _write(run.path / "02_research" / "growth_v02.json", growth)
+    picks["act_now_other"] = [{"id": SERUM, "note": "Za mało twórców poza jednym."}]
+    path = _picks_file(run, picks)
+    assert main(["research", "report", "--run", str(run.path), "--picks", str(path), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    text = (run.path / payload["folder"] / "index.html").read_text(encoding="utf-8")
+    data = _page_data(text)
+    assert data["datasets"] and sorted(_buttons(text)) == sorted(data["datasets"])     # one button for each
+    assert all(d["rows"] and d["source"] == f"{payload['folder']}/report.json" for d in data["datasets"].values())
+    assert data["downloads"] is True and payload["capabilities"]["downloads"] == {}
+
+    report = _read(run.path / payload["folder"] / "report.json")
+    rows = _rows_of(data, "All trends: Uroda")
+    assert [r["Trend"] for r in rows] == [t["name"] for b in report["buckets"].values() for t in b] and len(rows) == 4
+    krem, serum = rows[0], rows[1]
+    assert krem == {"Stage": "Act now", "Trend": "Krem z filtrem na co dzień", "Type": "topic", "Group": "pielęgnacja",
+                    "Momentum": "top 10%", "× typical": 1.7, "Spread": "Broad", "Reach": 160000,
+                    "New video (d ago)": 1, "Confidence": "medium", "Note": "",
+                    "New creators, last 14 days": 5, "New creators, the 28 days before": 2}
+    assert serum["Stage"] == "Act now" and serum["Note"] == "Za mało twórców poza jednym."
+    picked = _rows_of(data, "Picks: Uroda")
+    assert [(r["Stage"], r["Trend"]) for r in picked] == [("Act now", "Krem z filtrem na co dzień"),
+                                                          ("Still rising", "Olejowanie włosów")]
+    assert picked[0]["How to use it"] == "Pokaż nakładanie w 10 sekund." and picked[0]["Valid until"] == "18 Nov 2026"
+    assert picked[0]["Meta Ad Library (PL)"] and "Fit score" in picked[0]
+    assert {r["Search"] for r in _rows_of(data, "Searches: Uroda")} == {"Uroda", "pielęgnacja"}
+    assert [r["Trend"] for r in _rows_of(data, "Cooling down: Uroda")] == ["Maseczki w płachcie"]
+    ads = _rows_of(data, "Ad Library checks: Uroda")
+    assert [r["Trend"] for r in ads] == ["Krem z filtrem na co dzień", "Olejowanie włosów"]
+    assert ads[0]["Advertisers"] == "Marka A"
+
+
+def test_a_table_the_report_does_not_show_has_no_button(tmp_path):
+    """Issue #158: a first run's report alone (no digest, no paid view, no backtest, no pick)."""
+    run, picks = _uroda(tmp_path, act_now=False)
+    picks["still_rising"] = []
+    cfg = {**_cfg(run), "outputs": ["category_report"]}
+    text = (research_report.build(run, _picks_file(run, picks), cfg=cfg) / "index.html").read_text(encoding="utf-8")
+    data = _page_data(text)
+    assert {d["title"] for d in data["datasets"].values()} == {"All trends: Uroda", "Searches: Uroda"}
+    assert sorted(_buttons(text)) == sorted(data["datasets"])
+
+
+def test_the_later_check_ins_keep_the_reports_csv_buttons(tmp_path):
+    """Issue #158: the report is carried to every later page build (G2, G3, GS); its datasets go with it, beside the
+    check-ins' own, and a report kept before it had datasets is carried without them."""
+    run, _ = _uroda(tmp_path)
+    folder = research_report.build(run, run.path / "03_wip" / "picks_v01.json", cfg=_cfg(run))
+    first = _page_data((folder / "index.html").read_text(encoding="utf-8"))
+    built = run_page.build(run)
+    text = (run.path / built["folder"] / "index.html").read_text(encoding="utf-8")
+    later = _page_data(text)
+    assert first["datasets"].items() <= later["datasets"].items() and set(_buttons(text)) == set(later["datasets"])
+    assert later["downloads"] is True and built["capabilities"]["downloads"] == {}
+    kept = json.loads((folder / research_report.REPORT_PARTS).read_text(encoding="utf-8"))
+    m, _ = run_page.model(run, None, local=False)
+    own = m["datasets"].add("Mine", "run.json", [("a", "A", "num")], [{"a": 1}])
+    merged = research_report.with_report(run, m, kept)["datasets"]
+    assert merged.get(own)["title"] == "Mine" and set(first["datasets"]) < set(merged.items)
+    old = {k: v for k, v in kept.items() if k != "datasets"}
+    assert research_report.with_report(run, run_page.model(run, None, local=False)[0], old)["datasets"].items == {}
+
+
+def test_the_csv_words_are_in_polish_too():
+    """Issue #158: a run whose Polish table was complete before keeps its Polish page: the plugin ships these words."""
+    en, pl = i18n.english(), i18n.table("pl")
+    new = {k for k in en if k.startswith("report.csv_")}
+    assert new and new <= set(pl)                      # a run in Polish keeps its Polish page

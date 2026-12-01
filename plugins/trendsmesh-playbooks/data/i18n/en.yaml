@@ -456,6 +456,18 @@ report:
   col_new_video: New video (d ago)
   col_note: Note
   col_raw: "Raw: new / before"
+  # the CSV downloads (issue #158): each file's name and what its button downloads, then the columns no table has
+  csv_trends: "All trends: {category}"
+  csv_picks: "Picks: {category}"
+  csv_searches: "Searches: {category}"
+  csv_backtest: "Backtest: {category}"
+  csv_cooling: "Cooling down: {category}"
+  csv_paid: "Ad Library checks: {category}"
+  csv_new_recent: "New creators, last {window} days"
+  csv_new_base: "New creators, the {baseline} days before"
+  csv_fit: Fit score
+  csv_valid: Valid until
+  csv_advertisers: Advertisers
   # moved by review, the category map, the backtest, the limits
   moved_heading: Moved by review
   moved_note: The numbers put these in one stage; reading the evidence moved them.
@@ -515,6 +527,11 @@ report:
   stat_calls_unknown: "last week's 'act now' calls kept adding creators ({unknown} unknown)"
   # issue #168: above last week's report on a weekly run's page, until this week's report is built (E1)
   last_weeks_report: "Last week's report. This week's update is being made; it replaces this report here once it is ready."
+  # issue #168: in its place when last week's report was built before 0.14.0 ({link}: last_weeks_report_open), or with
+  # no link recorded
+  last_weeks_report_link: "Last week's report, published on {date}, is on {link}. If the link opens this page, the report is an earlier version of it. This week's report is being made."
+  last_weeks_report_open: its own page
+  last_weeks_report_no_link: "Last week's report can't be shown here, and no link to it is recorded. This week's report is being made."
   # issue #169: last week's calls are younger than digest.min_call_age_days, so none is judged
   stat_calls_too_early: "last week's 'act now' calls: too early to judge"
   # what the number above it counts (a count: the form follows that number; English says the same for both)

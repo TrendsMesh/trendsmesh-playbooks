@@ -37,6 +37,7 @@ import math
 import os
 import re
 import shutil
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -59,6 +60,10 @@ REFETCH = ("act_now", "still_rising", "past_peak")   # TR8: fetched again whethe
 SECONDS_PER_CALL = 2.5   # issue #8: 142 get_trend_videos calls took about 6 minutes, rate limits included
 UPDATED_LISTS = "list_updated_*.json"
 UNDATED_PAGES = 5         # issue #168: a list whose cards carry no update date is read this far (250 cards), no more
+NO_DATES = (f"these cards carry no update date, so the list is read for {UNDATED_PAGES} pages only: stop here; the "
+            "fetch plan then fetches every trend again")
+FILTERED = ("a list asked with {inputs} cannot show which trends are unchanged: list the updated trends again from "
+            "page 1 with sort, limit and page only")
 DEFAULT_FEED = "global"                              # list_trends' feed when none is given
 COVER_INPUTS = ("sort", "trend_type", "page", "limit")   # what may be given to a list that counts as cover
 CALLS = Path("library") / "trend_calls.jsonl"
@@ -223,12 +228,15 @@ def _current(run: RunFolder) -> tuple[dict[str, str | None], set[str]]:
 _LIST_NAME = re.compile(r"^list_updated_(.+)_p(\d+)(?:_v(\d+))?$")
 
 
-def _no_next_page(answer: object) -> bool:
-    """Whether a list page says no page follows (`has_more: false`, or page >= pages)."""
+def _no_next_page(answer: object, tool_input: dict, page: int) -> bool:
+    """Whether a list page says no page follows: `has_more: false`, page >= pages, or (the live `{trends, total}`
+    answer, read as the list's own summary reads it) no card of `total` left."""
     if not isinstance(answer, dict):
         return False
     if "has_more" in answer:
         return answer["has_more"] is False
+    if "total" in answer:
+        return not trend_spool._more(answer, tool_input, page, len(trends.items(answer)))
     page_no, pages = answer.get("page"), answer.get("pages")
     return isinstance(page_no, int) and isinstance(pages, int) and page_no >= pages
 
@@ -265,29 +273,28 @@ def list_since(run: RunFolder) -> date | None:
         return None
 
 
-def page_on(cards: list, page_no: object, has_more: bool, since: date | None) -> tuple[bool, str | None]:
+def page_on(cards: list, page_no: object, has_more: bool, since: date | None,
+            tool_input: dict | None = None) -> tuple[bool, str | None]:
     """Whether to read the next page of a list sorted `updated` (issue #168), and a note when the reason is worth
-    saying: no when nothing follows, when the page reaches back to `since`, or when `UNDATED_PAGES` pages are read and
-    this one has no update date (`updated_at`) on any card."""
-    if not has_more:
-        return False, None
-    if since is not None and reaches_back(cards, since):
-        return False, None
-    if trends.oldest_updated_at(cards, updates_only=True) is None and isinstance(page_no, int) \
-            and page_no >= UNDATED_PAGES:
-        return False, (f"these cards carry no update date, so the list is read for {UNDATED_PAGES} pages only: "
-                       "stop here; the fetch plan then fetches every trend again")
-    return True, None
+    saying: no when nothing follows, when the page reaches back to `since`, when `UNDATED_PAGES` pages are read and
+    this one has no update date (`updated_at`) on any card, or when the list was asked with an input that may hide
+    trends (`_narrowing`: it never counts as cover). The list's summary (trend_spool) and the fetch plan both decide
+    it here, so they say the same."""
+    if has_more and not (since is not None and reaches_back(cards, since)) and isinstance(page_no, int) \
+            and page_no >= UNDATED_PAGES and trends.oldest_updated_at(cards, updates_only=True) is None:
+        return False, NO_DATES
+    extra = _narrowing(tool_input)
+    if extra:
+        return False, FILTERED.format(inputs=", ".join(extra))
+    return has_more and not (since is not None and reaches_back(cards, since)), None
 
 
-def _narrowed(tool_input: dict | None) -> bool:
-    """Whether a saved list may not list every updated trend: an input other than `sort`,
-    `trend_type`, `page` and `limit` (a `q` text, another feed, `include_general`, `as_of` ...) is
-    given. An empty value, or the default feed, is no narrowing."""
-    if tool_input is None:
-        return False
-    return any(k not in COVER_INPUTS and v not in (None, "") and not (k == "feed" and v == DEFAULT_FEED)
-               for k, v in tool_input.items())
+def _narrowing(tool_input: dict | None) -> list[str]:
+    """The inputs with which a saved list may not list every updated trend: any but `sort`, `trend_type`, `page` and
+    `limit` (a `q` text, another feed, `include_general`, `as_of` ...). An empty value, or the default feed, is no
+    narrowing."""
+    return [k for k, v in (tool_input or {}).items()
+            if k not in COVER_INPUTS and v not in (None, "") and not (k == "feed" and v == DEFAULT_FEED)]
 
 
 def updated_lists(run: RunFolder, since: date) -> tuple[set[str], set[str], bool]:
@@ -303,14 +310,27 @@ def updated_lists(run: RunFolder, since: date) -> tuple[set[str], set[str], bool
     return ids, covered, listed
 
 
-def _lists(run: RunFolder, since: date) -> tuple[set[str], set[str], set[str], bool]:
-    """`updated_lists`, with the kinds whose list does not reach back and carries no update date (`_covered`)."""
+@dataclass
+class _Advice:
+    """What to do about the saved lists that do not reach back, as each list's own summary said it (`page_on` on its
+    last page): the next page of each list to read on with (its kind -> the page), the kinds that carry no update
+    date, the inputs of the lists asked with a filter, and the kinds with a page missing, pages asked with different
+    limits, or a last page that does not say whether more follow."""
+    next_page: dict[str, int]
+    undated: set[str]
+    filtered: list[str]
+    broken: dict[str, str]
+
+
+def _lists(run: RunFolder, since: date) -> tuple[set[str], set[str], _Advice, bool]:
+    """`updated_lists`, with the advice for the lists that do not reach back (`_Advice`)."""
     folder = run.path / trends.RESEARCH / "lists"
     files = sorted(folder.glob(UPDATED_LISTS)) if folder.is_dir() else []
     ids: set[str] = set()
-    last: dict[str, tuple[int, int, object]] = {}
+    last: dict[str, tuple[int, int, object, dict]] = {}          # a list: its kind, else its filtered inputs
     pages: dict[str, set[int]] = {}
     limits: dict[str, set[object]] = {}
+    filters: dict[str, list[str]] = {}
     for order, f in enumerate(files):
         data = trends.read(f)
         answer = trends.unwrap(data)
@@ -322,33 +342,67 @@ def _lists(run: RunFolder, since: date) -> tuple[set[str], set[str], set[str], b
             kind, page_no = (m.group(1), int(m.group(2))) if m else ("all", 1)
         cards = [c for c in trends.items(answer) if isinstance(c, dict) and c.get("id")]
         ids |= {c["id"] for c in cards if not _on_or_before(trends.card_date(c), since)}
-        if _narrowed(tool_input):
-            continue
+        extra = _narrowing(tool_input)
+        if extra:
+            kind = json.dumps({k: v for k, v in tool_input.items() if k not in ("page", "limit")}, sort_keys=True)
+            filters[kind] = extra
         pages.setdefault(kind, set()).add(page_no)
         limits.setdefault(kind, set()).add((tool_input or {}).get("limit"))
         if kind not in last or (page_no, order) > last[kind][:2]:
-            last[kind] = (page_no, order, answer)
-    covered, undated = _covered(last, pages, limits, since)
-    return ids, covered, undated, bool(files)
+            last[kind] = (page_no, order, answer, tool_input or {})
+    covered, advice = _covered(last, pages, limits, filters, since)
+    return ids, covered, advice, bool(files)
 
 
-def _covered(last: dict, pages: dict, limits: dict, since: date) -> tuple[set[str], set[str]]:
-    """The kinds whose list reaches back to `since`, and the kinds whose list does not and whose last page carries
-    no update date (`updated_at`) on any card (issue #168: then the fetch plan says so plainly)."""
-    covered, undated = set(), set()
-    for kind, (last_page, _, answer) in last.items():
+def _covered(last: dict, pages: dict, limits: dict, filters: dict, since: date) -> tuple[set[str], _Advice]:
+    """The kinds whose list reaches back to `since`, and the advice for the lists that do not."""
+    covered: set[str] = set()
+    advice = _Advice({}, set(), [], {})
+    for kind, (last_page, _, answer, tool_input) in last.items():
         cards = [c for c in trends.items(answer) if isinstance(c, dict)]
-        every_page = pages[kind] >= set(range(1, last_page + 1)) and len(limits[kind]) == 1
-        if every_page and (_no_next_page(answer) or reaches_back(cards, since)):
+        missing = sorted(set(range(1, last_page + 1)) - pages[kind])
+        if kind not in filters and not missing and len(limits[kind]) == 1 \
+                and (_no_next_page(answer, tool_input, last_page) or reaches_back(cards, since)):
             covered.add(kind)
-        elif trends.oldest_updated_at(cards, updates_only=True) is None:
-            undated.add(kind)
-    return covered, undated
+            continue
+        more = isinstance(answer, dict) and trend_spool._more(answer, tool_input, last_page, len(cards))
+        read_on, note = page_on(cards, last_page, more, since, tool_input)
+        if read_on:
+            advice.next_page[kind] = last_page + 1
+        elif note == NO_DATES:
+            advice.undated.add(kind)
+        elif kind in filters:
+            advice.filtered += [k for k in filters[kind] if k not in advice.filtered]
+        else:
+            advice.broken[kind] = (f"page {', '.join(map(str, missing))} of it is not saved" if missing else
+                                   "its pages were asked with different limits" if len(limits[kind]) > 1 else
+                                   "its last page does not say whether more follow")
+    return covered, advice
 
 
 def _pages(run: RunFolder, trend_id: str) -> int:
     """How many pages of the trend's videos the run saved (a page saved twice counts once)."""
     return len({re.sub(r"_v\d+$", "", f.stem).lower() for f in trends.video_files(run, trend_id)})
+
+
+def _not_covered(advice: _Advice, since: date) -> str:
+    """The plan's note when no saved list reaches back to `since`: the advice the lists' own summaries gave (issue
+    #168), so the plan never asks for a page they said not to read."""
+    if advice.next_page:
+        each = ", ".join(f"read page {n} of it" if kind == "all" else f"read page {n} of the {kind} list"
+                         for kind, n in sorted(advice.next_page.items()))
+        return (f"the saved list of updated trends does not reach back to {since.isoformat()} (its last page has more, "
+                f"and nothing on it shows it goes back that far), so every trend is fetched; to reuse some, {each}")
+    if advice.undated:              # the cards carry no date to tell how far back a page goes
+        return ("TrendsMesh's list of updated trends gives no update dates (no updated_at on its cards), so this run "
+                f"cannot tell which trends are unchanged since {since.isoformat()}: every trend is fetched again (the "
+                f"list is read for {UNDATED_PAGES} pages only, never more)")
+    if advice.filtered:
+        return (f"the saved list of updated trends cannot be used, so every trend is fetched; "
+                f"{FILTERED.format(inputs=', '.join(advice.filtered))}")
+    why = "; ".join(dict.fromkeys(advice.broken.values()))
+    return (f"the saved list of updated trends does not show that it reaches back to {since.isoformat()} ({why}), so "
+            "every trend is fetched; list it again from page 1 with one limit to reuse some")
 
 
 def _plan(run: RunFolder) -> dict:
@@ -362,7 +416,7 @@ def _plan(run: RunFolder) -> dict:
                 "minutes_estimate": minutes(len(current)), "since": None, "previous_run": rel, "note": note}
     snap = _snapshot(stored)
     since = date.fromisoformat(snap["params"]["ref"])
-    updated, covered, undated, listed = _lists(run, since)
+    updated, covered, advice, listed = _lists(run, since)
     again = {tid for tid, t in snap["trends"].items() if t.get("bucket") in REFETCH}
 
     def known_not_updated(tid: str) -> bool:
@@ -373,13 +427,8 @@ def _plan(run: RunFolder) -> dict:
     if not listed:
         note = ("no list of updated trends is saved (TrendsMesh list_trends, sort updated), so nothing is known to "
                 "be unchanged and every trend is fetched")
-    elif not covered and undated:              # issue #168: the cards carry no date to tell how far back a page goes
-        note = (f"TrendsMesh's list of updated trends gives no update dates (its cards have no updated_at and no "
-                f"last-seen date), so this run cannot tell which trends are unchanged since {since.isoformat()}: every "
-                f"trend is fetched again (the list is read for {UNDATED_PAGES} pages only, never more)")
     elif not covered:
-        note = (f"the saved list of updated trends does not reach back to {since.isoformat()} (its last page has "
-                "more, and its last card is newer), so every trend is fetched; list more pages to reuse some")
+        note = _not_covered(advice, since)
     elif "all" not in covered:
         note = (f"the lists of updated trends reach back to {since.isoformat()} only for {', '.join(sorted(covered))}, "
                 "so other trends are fetched")
@@ -388,7 +437,7 @@ def _plan(run: RunFolder) -> dict:
     calls = sum(_pages(prev, t) or 1 for t in fetch)
     return {"fetch": fetch, "reuse": reuse, "check": sorted(t for t in snap["trends"] if t not in evaluated),
             "calls_estimate": calls, "minutes_estimate": minutes(calls), "since": since.isoformat(),
-            "undated": bool(undated) and not covered,
+            "undated": bool(advice.undated) and not covered and not advice.next_page,
             "previous_run": rel, "note": note}
 
 

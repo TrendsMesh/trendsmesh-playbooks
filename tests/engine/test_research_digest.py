@@ -20,7 +20,8 @@ from datetime import date
 import pytest
 
 import beauty
-from tm import brief_config, config, page, research_config, research_digest, research_growth, research_map, state, trends
+from tm import (brief_config, config, page, research_config, research_digest, research_growth, research_map, state,
+                trend_spool, trends)
 from tm.cli import main
 from tm.playbooks import TREND_RESEARCH
 from tm.runfolder import RunFolder
@@ -646,6 +647,56 @@ def test_a_list_without_any_date_is_read_five_pages_and_reuses_nothing(tmp_path)
                                                                                          "page": 6, "has_more": False})
     plan = research_digest.fetch_plan(run, {})
     assert plan["reuse"] == ["g"] and plan["undated"] is False
+
+
+@pytest.mark.parametrize("extra", [{}, {"trend_type": "topic_trend"}, {"as_of": "2026-11-04"}, {"include_general": False}])
+@pytest.mark.parametrize("envelope", ["has_more", "total", "last page"])
+@pytest.mark.parametrize("pages", [1, 3, 5])
+def test_the_list_and_the_fetch_plan_give_the_same_advice(tmp_path, extra, envelope, pages):
+    """Issue #168 (0.14.1-rc.2, live): with updated_at on no card and a last-seen date on a few, the list said
+    `read_next_page: false` while the fetch plan said to list more pages. Both now decide it the same way, for a list
+    asked with another input and for the live `{trends, total}` answer too."""
+    prev, run = _weekly(tmp_path, {"g": _trend("Milky nails", "too_late")}, [{"id": "g", "name": "Milky nails"}],
+                        pool_ids=["g"])
+    _videos(prev, "g", [("g1", "2026-10-20")])
+    research_digest.load_previous(run)
+    for no in range(1, pages + 1):
+        cards = [{"id": f"t{no}_{i}", "kind": "topic_trend", "name": "T", "updated_at": None,
+                  "proof": {"last_seen_at": "2026-11-02T08:00:00Z"} if i == 0 else {}} for i in range(3)]
+        answer = ({"data": cards, "page": no, "has_more": True} if envelope == "has_more" else
+                  {"trends": cards, "total": 429 if envelope == "total" else 3 * pages})
+        asked = {"sort": "updated", "limit": 3, "page": no, **extra}
+        trends.save_answer(run, "list_trends", asked, answer)
+        said = trend_spool.summary("list_trends", asked, answer, "x", run)
+    plan = research_digest.fetch_plan(run, {})
+    note = plan["note"] or ""
+    assert said["read_next_page"] is (f"read page {pages + 1}" in note), (said, note)
+    filtered = not extra.keys() <= {"trend_type"}
+    assert ("fetches every trend again" in said.get("note", "")) is ("fetched again" in note) is plan["undated"]
+    assert ("sort, limit and page only" in said.get("note", "")) is ("sort, limit and page only" in note)
+    if filtered:
+        name = next(iter(extra))
+        assert said["read_next_page"] is False and plan["reuse"] == []
+        assert plan["undated"] or (name in said["note"] and name in note)
+    elif envelope == "last page":                       # a whole list covers: what is not on it is unchanged
+        assert plan["reuse"] == (["g"]) and plan["undated"] is False
+    else:
+        assert plan["reuse"] == [] and said["read_next_page"] is (pages < 5) and plan["undated"] is (pages == 5)
+
+
+def test_a_list_with_a_page_missing_is_not_asked_for_more_pages(tmp_path):
+    """Issue #168: the last page reaches back, but page 1 is not saved: the plan says what is missing, not to read on."""
+    prev, run = _weekly(tmp_path, {"g": _trend("Milky nails", "too_late")}, [{"id": "g", "name": "Milky nails"}],
+                        pool_ids=["g"])
+    _videos(prev, "g", [("g1", "2026-10-20")])
+    research_digest.load_previous(run)
+    asked = {"sort": "updated", "limit": 50, "page": 2}
+    answer = {"data": [{"id": "x", "kind": "topic_trend", "name": "X", "updated_at": "2026-10-20T08:00:00Z"}],
+              "page": 2, "has_more": True}
+    trends.save_answer(run, "list_trends", asked, answer)
+    assert trend_spool.summary("list_trends", asked, answer, "x", run)["read_next_page"] is False
+    plan = research_digest.fetch_plan(run, {})
+    assert "read page" not in plan["note"] and "page 1" in plan["note"] and plan["reuse"] == []
 
 
 def test_cover_needs_a_plain_list_with_one_limit(tmp_path):
