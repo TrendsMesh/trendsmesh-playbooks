@@ -9,7 +9,9 @@ matches what it read to the registry through the alias table (`data/models/alias
 listed "to match". It then opens ONE issue for the owner (mentioning @piotr-lezon, so the owner gets an email), e.g.
 "Model review 2026-11-17 – 2026-12-01", with the new models near the top of a ranking that are on Replicate (what they
 do, price per unit, ranking places, a proposed test and its estimated cost), the changes of price, availability or
-ranking of the registry's models, and the models gone from Replicate with the routes they are in.
+ranking of the registry's models, and the models gone from Replicate with the routes they are in. A new model's price
+and its test's cost come from the tier that fits the task: a tier billed with an input the task never sends (a video
+input for image or text to video) is skipped (#186).
 
 **Nothing in the registry is changed**, not even a price: the owner tests locally and writes the decisions in the
 issue; the maintainer applies exactly those and closes it. `compare` and `render` are pure (the tests give them a saved
@@ -27,6 +29,7 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import yaml
@@ -54,6 +57,13 @@ COLLECTIONS = ("text-to-image", "image-to-video", "text-to-video")   # Replicate
 ELEVENLABS = "https://elevenlabs.io/docs/overview/models"
 # what a proposed test makes, per task: (how many, the unit's quantity each) -> 3 images, or 3 takes of 15 s
 TEST = {"image": (3, 1), "second": (3, 15), "character": (3, 300), "minute": (3, 1), "run": (3, 1)}
+# the media a task sends a model (beside the words): a price tier billed with another input never prices it (#186)
+TASK_INPUTS = {"image_edit": frozenset({"image"}), "image_to_video": frozenset({"image"}),
+               "talking_person": frozenset({"image", "audio"}), "lipsync": frozenset({"video", "audio"}),
+               "upscale": frozenset({"video"}), "inpainting": frozenset({"video"}),
+               "voice_changer": frozenset({"audio"}), "voice_isolation": frozenset({"audio"}),
+               "voice_cloning": frozenset({"audio"}), "transcription": frozenset({"audio"})}
+_NEEDS = re.compile(r"\b(no|non|without)?[-_ ]?(image|video|audio)[-_ ](?:input|in)\b")
 _AA_ROW = re.compile(r'"formatted":\{"rank":(\d+),.{0,600}?"values":\{"id":"[^"]*","name":"([^"]+)"', re.S)
 _EL_ID = re.compile(r"\b(eleven_[a-z0-9_]+|scribe_v\d+[a-z0-9_]*|music_v[0-9_]+)\b")
 _KEY = re.compile(r'"billingConfig"\s*:\s*(?=\{)')
@@ -114,12 +124,32 @@ def live_usd(entry: dict, variant: dict) -> float | None:
     return None if price is None else round(price * float(live.get("factor", 1)), 6)
 
 
-def _cheapest(entry: dict) -> str:
-    tiers = [t for t in entry.get("tiers") or [] if _usd(t.get("price")) is not None]
-    if not tiers:
+def _needs(criteria: object) -> set[str]:
+    """The inputs a tier's criteria say it is billed with: "video-input" and "video_in" need a video;
+    "no-video-input" and "non_video_in" need none."""
+    return {m.group(2) for m in _NEEDS.finditer(str(criteria or "").lower()) if not m.group(1)}
+
+
+def _tier(entry: dict, task: str) -> dict | None:
+    """The cheapest tier that fits the task: a tier billed with an input the task never sends (a video input for an
+    image or text to video, #186) is skipped. None when no tier is left."""
+    sends = TASK_INPUTS.get(task, frozenset())
+    tiers = [t for t in entry.get("tiers") or [] if _usd(t.get("price")) is not None
+             and _needs(t.get("criteria")) <= sends]
+    return min(tiers, key=lambda x: _usd(x["price"])) if tiers else None
+
+
+def _cheapest(entry: dict, tasks: list[str] | tuple[str, ...] = ()) -> str:
+    """The price per unit the proposed test pays: the tier that fits each task, and which tier it is."""
+    if not any(_usd(t.get("price")) is not None for t in entry.get("tiers") or []):
         return "no price on its page"
-    t = min(tiers, key=lambda x: _usd(x["price"]))
-    return f"{t['price']} per {t.get('unit') or 'unit'} ({t.get('criteria')})"
+    tasks = list(tasks) or ["run"]
+    used = {task: _tier(entry, task) for task in tasks}
+    text = {task: (f"{t['price']} per {t.get('unit') or 'unit'} ({t.get('criteria')})" if t
+                   else "no price for this task") for task, t in used.items()}
+    if len(set(text.values())) == 1:
+        return next(iter(text.values()))
+    return "; ".join(f"{task}: {said}" for task, said in text.items())
 
 
 # --- the comparison --------------------------------------------------------------------------------------------
@@ -174,14 +204,15 @@ def compare(registry: dict, aliases: dict, snapshot: dict, *, top: int = TOP) ->
             got["tasks"] += [t for t in tasks if t not in got["tasks"]]
     for got in new.values():
         entry = replicate.get(got["model"]) or {}
-        got["price"] = _cheapest(entry) if "error" not in entry else f"no price ({entry['error']})"
+        got["price"] = _cheapest(entry, got["tasks"]) if "error" not in entry else f"no price ({entry['error']})"
         unit_tasks = [(registry.get("tasks") or {}).get(t, {}).get("unit", "run") for t in got["tasks"]] or ["run"]
-        tiers = [_usd(t.get("price")) for t in entry.get("tiers") or [] if _usd(t.get("price")) is not None]
-        each = min(tiers) if tiers else None
+        each = [_tier(entry, t) for t in got["tasks"] or ["run"]]      # the tier that fits each task (#186)
         n, qty = TEST.get(unit_tasks[0], (3, 1))
         got["test"] = (f"{n} {'takes of ' + str(qty) + ' s' if unit_tasks[0] == 'second' else 'runs'} for each of "
                        f"{', '.join(got['tasks']) or 'its task'}, against the task's selected model")
-        got["test_usd"] = round(each * n * qty * max(1, len(got["tasks"])), 2) if each is not None else None
+        got["test_usd"] = (float((sum(Decimal(str(_usd(t["price"]))) for t in each) * n * qty)
+                                 .quantize(Decimal("0.01"), ROUND_HALF_UP))      # $0.157 x 45 s = $7.07, not 7.06
+                           if each and all(t is not None for t in each) else None)
     price_changes, gone = [], []
     for mid in sorted(active):
         m = models[mid]

@@ -59,6 +59,47 @@ def test_a_new_model_near_the_top_on_replicate_is_proposed_with_a_test_and_its_c
     assert new["test"].startswith("3 takes of 15 s for each of image_to_video") and new["test_usd"] == 2.25
 
 
+# Kling 4.0's tiers on its Replicate page, as #186 read them: the cheapest one is billed only with a video input
+KLING_TIERS = [
+    {"criteria": "model variant=no-video-input, target resolution=720p", "price": "$0.157",
+     "unit": "second of output video"},
+    {"criteria": "model variant=no-video-input, target resolution=1080p", "price": "$0.235",
+     "unit": "second of output video"},
+    {"criteria": "model variant=video-input, target resolution=720p", "price": "$0.094",
+     "unit": "second of output video"},
+    {"criteria": "model variant=video-input, target resolution=1080p", "price": "$0.141",
+     "unit": "second of output video"}]
+
+
+def test_the_price_is_the_tier_that_fits_the_task_not_the_cheapest_of_all():
+    """#186: an image or text to video sends no video, so a `video-input` tier never prices it."""
+    for task in ("image_to_video", "text_to_video"):
+        assert mr._cheapest({"tiers": KLING_TIERS}, [task]) == \
+            "$0.157 per second of output video (model variant=no-video-input, target resolution=720p)", task
+    seedance = [{"criteria": "model variant=video_in, target resolution=720p", "price": "$0.10", "unit": "second"},
+                {"criteria": "model variant=non_video_in, target resolution=720p", "price": "$0.18", "unit": "second"}]
+    assert mr._cheapest({"tiers": seedance}, ["image_to_video"]) == \
+        "$0.18 per second (model variant=non_video_in, target resolution=720p)"
+    only_video = [t for t in KLING_TIERS if "=video-input" in t["criteria"]]
+    assert mr._cheapest({"tiers": only_video}, ["image_to_video"]) == "no price for this task"
+    assert mr._cheapest({"tiers": []}, ["image_to_video"]) == "no price on its page"
+
+
+def test_the_test_estimate_uses_the_tier_that_fits_the_task():
+    """#186's issue read $0.094 x 45 s = $4.23; three 15 s takes from an image cost $0.157 x 45 s = $7.07."""
+    registry, aliases = mr.load(mr.DATA / "registry.yaml"), mr.load(mr.DATA / "aliases.yaml")
+    snap = json.loads((FIX / "snapshot.json").read_text(encoding="utf-8"))
+    snap["replicate"]["acme/acme-motion-2"] = {"tiers": KLING_TIERS}
+    new = mr.compare(registry, aliases, snap)["new"][0]
+    assert new["model"] == "acme/acme-motion-2"
+    assert new["price"] == "$0.157 per second of output video (model variant=no-video-input, target resolution=720p)"
+    assert new["test_usd"] == 7.07
+    snap["replicate"]["acme/acme-motion-2"] = {"tiers": [t for t in KLING_TIERS if "=video-input" in t["criteria"]]}
+    new = mr.compare(registry, aliases, snap)["new"][0]
+    assert new["price"] == "no price for this task" and new["test_usd"] is None
+    assert "price it first" in mr.render(mr.compare(registry, aliases, snap), date(2026, 11, 18), date(2026, 12, 2))[1]
+
+
 def test_names_it_cannot_match_are_listed_to_match_and_a_left_out_model_is_not_proposed_again():
     _, report = _report()
     assert [t["name"] for t in report["to_match"]] == ["Utopai X"]
