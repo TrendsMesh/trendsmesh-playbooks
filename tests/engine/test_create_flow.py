@@ -135,3 +135,28 @@ def test_every_step_ref_has_its_section():
     skill = (root / "skills" / "create-ad" / "SKILL.md").read_text(encoding="utf-8")
     for ref in ("references/flow.md", "references/rules.md", "references/pages.md", "PLAN.md"):
         assert ref in skill and (root / "skills" / "create-ad" / ref).is_file(), ref
+
+
+def test_s7_work_names_what_the_latest_edit_already_has(tmp_path, monkeypatch):
+    """`tm next` at S7 carries `create_qa.edit_found`: the recorded layer check and its collision (ca_caption_on_face)."""
+    from tm import budget, create_qa
+    run = _run(tmp_path, "every_step")
+    monkeypatch.setattr(create_qa, "edit_found", lambda r: "Its layer check found: caption 2 covers a face.")
+    for _ in range(80):
+        nxt = flow.next(run)
+        if nxt.step == "S7" and nxt.action == "work":
+            break
+        if nxt.action == "work":
+            complete(run, nxt.step)
+        elif nxt.action in ("ask", "auto"):
+            for cid in nxt.checkin.ids:
+                decide(run, cid, _first(cid), by="user", note=None)
+        elif nxt.action == "stop" and "not approved" in nxt.message:   # the plan's and the storyboard's money
+            for kind, amount in (("ai_usd", 100), ("voice_credits", 10000)):
+                try:
+                    budget.approve(run, kind, amount)
+                except ValueError:
+                    pass
+        else:
+            raise AssertionError(nxt.message)
+    assert nxt.step == "S7" and "caption 2 covers a face" in nxt.message

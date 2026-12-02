@@ -272,3 +272,37 @@ def test_mode_cli(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["mode"] == "paid" and out["this_run_only"] is True
     assert offer.mode_status(tmp_path)["mode"] == "free"     # the workspace's choice is untouched
+
+
+def test_mode_status_for_a_run_without_its_own_choice_is_the_workspaces(tmp_path, capsys):
+    """`tm mode status --run R` answers the choice the run goes by (`chosen_free`): its own, else the workspace's. It
+    answered "no choice yet" while the workspace had Free, and the agent asked Free or Paid again."""
+    from datetime import date
+    from tm.runfolder import RunFolder
+    run = RunFolder.create(tmp_path, "r", date(2026, 11, 14), playbook="02-creative-brief")
+    assert main(["mode", "free", "--workspace", str(tmp_path), "--json"]) == 0
+    capsys.readouterr()
+    assert main(["mode", "status", "--run", str(run.path), "--workspace", str(tmp_path), "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["mode"] == "free" and out["run_mode"] is None and out["workspace_mode"] == "free"
+    assert out["this_run_only"] is False
+    assert main(["mode", "status", "--run", str(run.path), "--workspace", str(tmp_path)]) == 0
+    assert "No choice yet" not in capsys.readouterr().out
+
+
+def test_free_for_one_run_says_so_and_names_the_workspace_choice(tmp_path, capsys):
+    """Free saved with --run holds for that run only, and its answer says so: a user's no to TrendsMesh itself is
+    the workspace's choice (`tm mode free`), which the agent had recorded for one run."""
+    from datetime import date
+    from tm.runfolder import RunFolder
+    run = RunFolder.create(tmp_path, "r", date(2026, 11, 14), playbook="01-refresh-ad")
+    assert main(["mode", "free", "--run", str(run.path), "--workspace", str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert "this run only" in said and "tm mode free" in said and "without --run" in said
+    assert offer.mode_status(tmp_path)["mode"] is None          # nothing saved for the workspace
+
+
+def test_no_choice_yet_says_a_clear_no_is_free_for_the_workspace(tmp_path, capsys):
+    assert main(["mode", "status", "--workspace", str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert "No choice yet" in said and "clear no" in said and "tm mode free" in said

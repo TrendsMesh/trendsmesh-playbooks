@@ -67,7 +67,7 @@ named as the saturation file names them>" or "none found in Ad Library titles"),
 the idea and its angle, the key message and hypothesis, the hook and its variants, the beats with
 their on-screen text, the customer phrase it uses and where, the copy, the saturation verdict (a
 trend pick's earlier level beside it, as a hint) and the fit score (the weighted total and the
-weakest criterion). Then the page link (or the local path) and how to decide on it: each person
+weakest criterion; in a guess run its lifecycle is "a guess", with no why: the notice says it). Then the page link (or the local path) and how to decide on it: each person
 opens the link and, **per concept, picks Approve, Ask for changes (with a note) or Drop**, and
 saves (they need Contributor access to save; with view access the page lets them copy their
 decisions as text and send them); then tell me the team has decided. Or answer here: a decision in

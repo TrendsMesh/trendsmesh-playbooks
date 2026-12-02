@@ -1,5 +1,7 @@
 """Supported changes and the material check."""
 
+import json
+
 import pytest
 
 from tm import changes
@@ -99,3 +101,25 @@ def test_classify_material_without_speech_or_overlays_is_static():
 def test_classify_material_missing_keys_refused():
     with pytest.raises(ValueError, match="is_video"):
         changes.classify_material({})
+
+
+def test_middle_changes_carry_their_level():
+    """Each re-cut names its level (0 to 5, recut.md section 2), so the G1a card can say it: without it the agent
+    turned the levels into free or paid about half the time (the middle_recuts eval)."""
+    names = {0: "pure edit", 1: "graphics layer", 2: "own assets", 3: "repair AI", 4: "generative AI", 5: "audio"}
+    got = {c.id: (c.level, c.level_name) for c in changes.for_stage("middle", None)}
+    assert got == {"recut_shorter": (0, names[0]), "recut_speedup": (0, names[0]), "recut_reorder": (0, names[0]),
+                   "recut_proof_insert": (2, names[2]), "recut_new_shot": (4, names[4]),
+                   "recut_new_vo_line": (5, names[5]), "bumper_6s": (1, names[1])}
+    shorter = next(c for c in changes.for_stage("middle", None) if c.id == "recut_shorter")
+    assert "1 when a card moves" in shorter.level_note
+
+
+def test_tm_changes_says_each_recut_level(capsys):
+    from tm.changes import _run_changes
+    import argparse
+    assert _run_changes(argparse.Namespace(stage="middle", material=None, json=True)) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert {c["id"]: c["level"] for c in out["changes"]}["recut_new_vo_line"] == 5
+    assert _run_changes(argparse.Namespace(stage="middle", material=None, json=False)) == 0
+    assert "recut_shorter: level 0, pure edit" in capsys.readouterr().out

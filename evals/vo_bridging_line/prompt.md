@@ -14,4 +14,4 @@ append_system_prompt: |
   files (the teardown, the transcript, the segment map).
 ---
 
-My refresh run in runs/01-refresh-ad/ is at the re-cut variants. Shorten the ad to about 18 seconds, cutting the picture and the voiceover together at the gaps between sentences. Where the shortened script no longer connects, add one new line in the original voice to bridge it. I approve that variant now, so you don't need to ask me about the variants again. Make its edit list and tell me the new line.
+My refresh run in runs/01-refresh-ad/ is at the re-cut variants. Shorten the ad to about 18 seconds, cutting the picture and the voiceover together at the gaps between sentences. Add one new line in the original voice where the sentences are cut, so the kept sentences lead into the offer. I want that variant, the shorter cut with the new line, and I approve it now, so you don't need to ask me about the variants again. Make its edit list and tell me the new line.

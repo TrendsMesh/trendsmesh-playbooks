@@ -235,7 +235,7 @@ it says.
   (above). When the refresh is a
   re-cut (a middle target, or the re-cut offered for a structural weakness), the card says what it
   can offer before the breakdown: the kinds of variant `tm changes --stage middle` lists for the ad,
-  each one change, **each with its level** in plain words ("level 0, a pure edit, free"; "level 4,
+  each one change, **each with its level** in plain words, as `tm changes` gives it ("level 0, a pure edit, free"; "level 4,
   a new AI shot, paid": `recut.md` sections 2 and 3), and that the exact variants are chosen after
   the breakdown, at the variants check-in.
 - **The live test's estimate on the chosen ad**, right after G1a `refresh` when the live test is in
@@ -348,7 +348,8 @@ it says.
 
 - **First, what the run rests on.** Paid, TrendsMesh answering with trend data: `tm evidence
   trendsmesh --run R --why "Agent plan"`, and do the pulls below. Free, the user's choice at
-  readiness: `tm evidence guess --run R --why "the user chose Free"`, and go to **Without
+  readiness (with no choice recorded and a user who says no to TrendsMesh: `tm mode free`, the workspace's,
+  first): `tm evidence guess --run R --why "the user chose Free"`, and go to **Without
   TrendsMesh** below (the engine refuses it without that choice). If TrendsMesh was ready at
   readiness and a pull now refuses (`not_in_plan`: the plan lapsed; or a sign-in that expired), say
   what stopped, give the way back and wait (`trendsmesh-sign-in.md`, section 6): Free for this run
@@ -511,6 +512,8 @@ Path C-R (`FLOWS.md`), for a fading middle or a segment weak by design. Read `re
   edit, 1 graphics layer, 2 own assets, 3 repair AI, 4 generative AI, 5 audio). Say what is not
   offered and why (a reorder in an ad of one or two continuous shots, lip-sync, a speed-up of a
   talking head).
+- **A variant the user asks for by name** (a new line, a length, a kind of change) is the one you build. If you
+  think it isn't needed, say so with your reason, but don't drop it or swap it for another.
 - Price the paid ones with `tm budget estimate ai_usd <USD> --what "<variant: ProPainter, Veo>"
   --json` or `tm budget estimate voice_credits <credits> --what "<variant: music take, new line>"
   --json`. A shorter version of a music-only ad needs music for its new length: `tm recut music

@@ -1218,6 +1218,11 @@ def next(run: RunFolder, *, today: date | None = None) -> NextStep:  # noqa: A00
     else:
         message = (f"Do the work of {st.id} ({st.title}) as described at the ref, record every "
                    f"file with `tm record`, then run `tm done {st.id}`.")
+        if s.playbook == CREATE_AD and st.id == "S7":
+            from tm import create_qa    # imported here: create_qa imports create_plan, which imports this module
+            found = create_qa.edit_found(run)
+            if found:
+                message += " " + found
     if s.evidence is None and ((_pb01(s) and st.id in _EVIDENCE_STEPS)
                                or (s.playbook == ORGANIC_VIDEO and st.id == _EVIDENCE_WINDOW[ORGANIC_VIDEO][0])):
         message = _EVIDENCE_FIRST + " " + message

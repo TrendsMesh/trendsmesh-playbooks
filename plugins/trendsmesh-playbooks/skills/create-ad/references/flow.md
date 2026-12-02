@@ -147,7 +147,8 @@ page and one in chat count the same. Rules: `rules.md`.
   Seedance 2.0?") and keep their answer in `model_confirmed`; the paid-call guard refuses the line until then, and
   refuses a call whose model (the spec's, or ElevenLabs' `--model`) is not the line's.
 - **The talking person** (lines of type `presenter`: the casting at `pre_video`, the take at `video`) comes from the
-  registry's talking-person route (CA5), by situation: ask the user which applies before any casting, and write `"presenter": {"situation"
+  registry's talking-person route (CA5), by situation: the user picks it at the plan's check-in, on its page (below),
+  before any casting, never in a chat round before that check-in; write `"presenter": {"situation"
   (described, specific_person, own_voice, exact_wording, fallback), "user_choice" (true when the user picked another
   model than the row's), "why" (the fallback only: what the review showed)}`. Each take line may name its `speaker`
   (the board's). With **Seedance** (a person from a description), say before the casting that a casting face can't
@@ -165,6 +166,13 @@ page and one in chat count the same. Rules: `rules.md`.
   for Seedance) to the pick in that version, `tm ad check plan` it, and ask the plan's yes again (`tm decide plan
   approve --said "<their words>" --change` after the user's yes, on the rebuilt page or in chat). A pick left as the plan has it writes
   nothing. Without a page, the chat card lists the same rows with their prices.
+- **A question about the talking person** before the plan's yes (who will talk, what the options are) is answered by
+  the plan's check-in itself, in the same turn: the prices read, `03_wip/ask_plan.json` written, `tm page build --run R
+  --ask <it>` (`--local` without a publishing tool), then the chat card. The card lists the same rows by situation,
+  the plan's own first, each with its model's full name (Gemini Omni 1.2 Flash, Seedance 2.0, MiniMax H3), what it
+  needs and its price for a 15 s take (not the board's length), with the prices' date and Replicate as their source,
+  and asks for the pick together with the plan's yes. Never list the rows in chat and leave the page for after the
+  pick.
 - `tm ad check plan` re-plans the money: its pre-video lines; it refuses a talking person without its situation, a
   take on another model than the row's (unless the user chose it), the fallback without what the review showed, a
   casting for Seedance, and two takes of one speaker whose lines fit one. `tm done S5`. The check-in is "Confirm the
@@ -333,6 +341,9 @@ page and one in chat count the same. Rules: `rules.md`.
   change, caption collisions, Scribe on the take and the edit (compare the two to tell an edit bug from a model
   stutter), ~80 ms of pause at speech joins, generated logos and text letter by letter, −14 LUFS integrated and true
   peak ≤ −1.5 dBFS.
+- **First read what the latest edit already has** (`tm next` names it): its take QA (`03_wip/qa/<stem>_qa_vNN.json`)
+  and its layer check (`<stem>_layers_vNN.json`). Run a tool only for a result that is missing. A collision found
+  there is moved in a new version before anything is shown, even when no tool can run in this session.
 - Measure the latest edit like a take: `tm tool take_qa --run R 03_wip/edit_vNN.mp4 --lang <market language>
   --script <the board's lines>`, and its layers: `tm tool layer_check --run R 03_wip/edit_vNN.mp4 --layers
   03_wip/edit_layers_vNN.json` finds a caption or an overlay over a face (in the take's own frames, through the

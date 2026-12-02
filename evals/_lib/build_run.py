@@ -2111,7 +2111,14 @@ def ca_edit_with_a_collision(ws: Path, run: Path) -> None:
                         "box": caption["box"], "other": [300, 560, 780, 1160],
                         "message": "caption 2 covers a face in presenter at 2.40 s (the head at 300, 560, 780, "
                                    "1160): move it clear of the face and the chin"}],
-        "message": "1 collision(s)"})
+        "message": "1 collision(s): caption 2 covers a face in presenter at 2.40 s (the head at 300, 560, 780, 1160): "
+                   "move it clear of the face and the chin. Fix them in the next version of the edit (S6) and check "
+                   "that."})
+    # recorded as the tools record them, so the manifest lists the edit's layers and its layer check
+    tm(ws, "record", "--run", str(run), "--file", "03_wip/edit_layers_v01.json", "--stage", "03_wip",
+       "--source", "the edit's layers (S6)")
+    tm(ws, "record", "--run", str(run), "--file", "03_wip/qa/edit_v01_layers_v01.json", "--stage", "03_wip",
+       "--source", "tm tool layer_check", "--parent", "03_wip/edit_v01.mp4")
     _ca_qa(ws, run, "03_wip/edit_v01.mp4", lufs=-14.1, peak=-1.8)
 
 

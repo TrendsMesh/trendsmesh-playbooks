@@ -349,6 +349,35 @@ def _layers(run: RunFolder, edit: Path) -> list[Problem]:
     return out
 
 
+def edit_found(run: RunFolder) -> str | None:
+    """What the latest edit already has, for `tm next` at S7: its take QA and its layer check, each named when it is
+    in the run (read them; run a tool only for one that is missing), and a collision the layer check found, with what
+    it means. None before there is an edit."""
+    latest = run.latest(WIP, EDIT, "mp4")
+    if latest is None:
+        return None
+    want = _rel(run, latest)
+    qa, layers = organic_qa.qa_file(run, latest), layers_file(run, latest)
+    said = [f"Already in the run for {want}: " + "; ".join([
+        f"its take QA, {_rel(run, qa)}" if qa else "no take QA yet",
+        f"its layer check, {_rel(run, layers)}" if layers else "no layer check yet"]) + ". Read what is there; run a "
+        "tool only for what is missing, and when no tool can run here, say what is missing."]
+    if layers is not None:
+        try:
+            found = json.loads(layers.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            found = None
+        hits = [x for x in (found or {}).get("collisions") or [] if isinstance(x, dict)] if isinstance(found, dict) else []
+        if hits:
+            said.append("Its layer check found: " + "; ".join(str(x.get("message") or x.get("kind")) for x in hits[:SHOWN])
+                        + ". Nothing is shown: move it in the next version of the edit (S6), render and level it, then "
+                        "check that version (CA10, CA11); if that version can't be made in this session, say what stops "
+                        "it.")
+        elif found is not None:
+            said.append("Its layer check found no collision.")
+    return " ".join(said)
+
+
 def check_edit(run: RunFolder, data: dict) -> list[Problem]:
     """`tm ad check edit`: the edit QA file (the module docstring)."""
     cfg = _cfg(run)
