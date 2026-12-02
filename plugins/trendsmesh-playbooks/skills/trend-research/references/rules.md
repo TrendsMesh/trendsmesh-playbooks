@@ -69,8 +69,9 @@ every sentence's source (R3).
 - Bands: top 10 % / top 25 % / top half / lower half.
 - TR6: top 5 act now, top 5 still rising; valid-until 14 days.
 - TR7: the paid scope adds "too late" trends with ≥ 30 creators; levels none / found (1–3) /
-  crowded (≥ 4) / not_checkable. Answers that ignore the query (the same ads and estimated count for different
-  queries) are no check: `checked: false`, as when Meta fails.
+  crowded (≥ 4) / not_checkable. Answers that ignore the query (identical answers, the very same ads and the very
+  same estimated count, to different queries) are no check: `checked: false`, as when Meta fails. Unrelated ads,
+  even for every query, are the loose matching: `none`, "none found in Ad Library titles".
 - TR8: re-identification at ≥ 60 % shared words.
 - V26: the map changed a lot when ≥ 25 % of this week's mapped trends were not in last week's, or a
   group is new.

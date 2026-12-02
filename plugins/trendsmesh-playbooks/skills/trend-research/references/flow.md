@@ -526,7 +526,8 @@ TR7. Through the Meta Ads MCP's `ads_library_search`.
 
   Record it (`tm record`, source "your reading of the Meta Ads MCP ads_library_search answers in
   02_research/ad_library/"). **When Meta fails** (not connected, signed out, refused, or not
-  matching: different queries return the same ads and the same estimated count, so the search ignores the words):
+  matching: different queries return identical answers, the very same ads and the very same estimated count; unrelated
+  ads that differ from query to query are the loose matching, `none`, not a failure):
   `"checked": false` for the whole run, carried on without pausing, with only the hooks' `not_checkable` rows: the paid view and the card
   verdicts say "not checked"; the report is otherwise complete (V22).
 - **`tm research paid check --run R --file 02_research/ad_library_summary_vNN.json --json`**: with
