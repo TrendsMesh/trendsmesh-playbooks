@@ -56,6 +56,27 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## Cases that kept failing, fixed (2026-12-02)
+
+Seven cases had failed again and again in full runs and were each written off as "already on `dev`" (branch
+`eval-fixes`, on top of `wave-11-148-182`). Each was diagnosed from kept traces, then fixed in the plugin or in the eval,
+and run 8 times (`evals/run.sh --case <name> --ablation none --runs 8 -j 4`).
+
+| Case | Before (last full runs) | Cause | Kind | Fix | After (8 runs) |
+|---|---|---|---|---|---|
+| `ca_presenter_page` | failed 12 of 12 | asked who will talk, the agent answered in chat and left the plan's page for after the pick (create-ad's S5 still said "ask the user which applies before any casting") | plugin | the plan's check-in answers that question in the same turn: the ask, `tm page build`, then the card with the rows (full model names, 15 s prices) and the plan's yes | 7 |
+| `middle_recuts` | failed 7 of 12 | the G1a card gave each re-cut as free or paid, not its level: `tm changes` gave no level | plugin | `tm changes` gives each re-cut's level and its words; the diagnosis check-in names it | 7 |
+| `no_trendsmesh_guess` | failed 5 of 12 | a no to TrendsMesh was saved for the run (`tm mode free --run R`), not the workspace | plugin | `tm mode` says what `--run` is for and that a no to TrendsMesh is `tm mode free`; the playbooks say so | 8 |
+| `cb_no_trendsmesh_guess` | failed 5 of 11 | `tm mode status --run R` said "no choice yet" while the workspace had Free (the agent asked again and stopped); the briefs gave the missing trend data again as a reason | plugin, grader | `--run` answers the choice the run goes by (its own, else the workspace's); the missing data said once; the private grader says what a repeat is | 7 |
+| `ca_caption_on_face` | failed 3 of 12 | nothing pointed the agent at the layer check already in the run, so it said the tools can't run here | plugin, fixture | `tm next` at S7 names the edit's take QA and layer check and any collision; the fixture records the layer check | 8 |
+| `tr_paid_wording` | failed 6 of 12 | the fake Ad Library gave every search the same answer, which no real one does; two graders read only `_v01` | eval, plugin | per-query answers from the dry run; graders read the trace; identical answers to different queries are no check (`checked: false`) | 8 |
+| `vo_bridging_line` | 12 of 24 single runs | the grader's "made after the voice check" was enforced unevenly; the prompt made the line optional | eval, plugin | the grader judges the line and the voice; the prompt asks for the line; a variant the user names is the one built | 8 |
+| `tr_g1_review` | passed | broken here first: its fake gave every search the same ads, which the new rule read as no check (1 of 8); then unrelated ads were read the same way (1 of 8) | eval, plugin | the rule names identical answers only (unrelated ads are `none`); the fake varies its unrelated ads by query | 6 |
+
+`tr_g1_review`'s two failures in the last 8: one run checked readiness on resume and stopped where the sandbox blocks
+the base tools' download (a sandbox limit), one closing message drew a split vote (PASS FAIL FAIL) on a message that
+holds every part the grader asks for.
+
 ## The #148 to #182 run, one branch (all cases, 2026-12-01)
 
 Not a release run: issues #148, #150 to #152, #154, #155, #157, #158, #165, #168, #170 to #172 and #182 on
