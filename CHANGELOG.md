@@ -4,6 +4,22 @@ What changed in each version of the TrendsMesh playbooks plugin.
 
 ## Unreleased
 
+- **Saying no to TrendsMesh is remembered for the workspace, not just one run.** Claude sometimes saved Free for the
+  current run only, so the next run asked again. A run that has no choice of its own now also goes by the
+  workspace's Free or Paid, instead of asking again.
+- **A creative brief made without trend data says so once.** It no longer repeats "there's no trend data" beside
+  scores, hooks and dates.
+- **Each re-cut option comes with its level.** When the middle of an ad is fading, the options to fix it are listed
+  with their level, from 0 (a plain edit, free) to 5 (new audio), not just as free or paid.
+- **Create an ad: an edit's existing checks are read first.** When a caption already found over a face is in the
+  run, Claude says so and moves it in a new version, instead of saying it can't check the edit.
+- **Create an ad: the talking person is chosen on the plan's page.** Asking who will talk now brings up the plan's
+  page with each option, its model and its price for a 15-second take, together with the plan's approval.
+- **Trend research: an Ad Library that ignores the search is reported as not checked.** When different searches
+  return exactly the same ads, the run marks the paid check as not done and carries on. Unrelated ads are still
+  "none found in Ad Library titles".
+- **Refresh an ad: a re-cut you ask for by name is the one made.** If Claude thinks it isn't needed, it says why, but
+  builds it.
 - **MiniMax H3's error about frames and references is no longer taken for a refused picture.** H3 refuses a first or
   last frame sent together with reference pictures. That call was recorded as a refused reference picture, and you
   were asked to choose whether to go on without it. Now it is a plain error, also in videos started before this
