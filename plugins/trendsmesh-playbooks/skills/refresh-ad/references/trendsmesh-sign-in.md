@@ -17,7 +17,8 @@ Paid only (section 7).
 
 ## 1. What has the user chosen?
 
-From the workspace, `tm mode status --json`:
+From the workspace, `tm mode status --json` (in a run already started, `tm mode status --run R --json` gives the
+choice that run goes by: its own, else the workspace's; `run_mode` and `workspace_mode` say which):
 
 - **`mode` free.** Open the run with one line: "You're on Free, with the AI guessing, as you chose. For this
   <run>, TrendsMesh would show <what it adds to this run, from the table in section 4>. Say 'connect

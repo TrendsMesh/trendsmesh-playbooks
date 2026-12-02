@@ -200,8 +200,10 @@ describe a step's work, read its section in `references/flow.md` (the `ref`): ne
 - **`notice`:** when `tm next` gives one (a run without TrendsMesh data), say it in plain words,
   in the user's language, with the card or the report. The engine gives it once (at G3 when G3 is
   asked, alone or on the card "Approve the briefs", else at the end): never add it elsewhere, never ask about it. Within that message too it
-  is said once: never restate the notice or repeat the plan's offer (a score may still say
-  "lifecycle 3: a guess").
+  is said once: never restate the notice or repeat the plan's offer. Nowhere else in that message give the
+  missing trend data as a reason: a score says only "lifecycle 3: a guess" (never "because there's no trend
+  data"), a hook has its "Hook (agent's guess)" label and no "not checked against trend data", the valid-until
+  date gets no why, and no list of what's missing names TrendsMesh.
 - **Every stop** you report, from `tm` or your own (a TrendsMesh limit, an answer you need: `tm
   stop --run R --reason <id> --what ... --todo ...`, cleared with `tm resume --run R`), says what
   happened, what to do, and that the run continues from the same place.
@@ -214,8 +216,8 @@ describe a step's work, read its section in `references/flow.md` (the `ref`): ne
   Free, the user's choice at readiness (the engine refuses it without that choice). When a plan
   with trend data stops answering (a usage limit, a lapse or an outage), on the run's very first
   trend call or after it gave this run trend data, say what stopped, give the way back and wait,
-  or switch to Free for this run (`tm mode free --run R`, then `tm evidence guess`) after the
-  user says yes (possible until C1 is done). A Free run's final report ends with the `free_box`
+  or switch to Free for this run (`tm mode free --run R`, then `tm evidence guess`; a no to TrendsMesh itself is
+  `tm mode free`, the workspace's) after the user says yes (possible until C1 is done). A Free run's final report ends with the `free_box`
   `tm next` gives.
 - The user may change the level at any time: `tm level <every_step|big_calls|hands_off> --run R`.
 - A run spans days and sessions: everything lives in the run folder; `tm next` picks it up.

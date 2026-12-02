@@ -30,6 +30,7 @@ MATERIAL_NAMES = {"text_cards": "text cards", "vo_captions": "voiceover with cap
 STAGES = {"hook": "the opening", "middle": "the middle", "promise_cta": "the promise or call to action",
            "fatigue": "image fatigue", "landing": "the landing page", "account": "the whole account",
            "auction": "the auction"}
+LEVELS = {0: "pure edit", 1: "graphics layer", 2: "own assets", 3: "repair AI", 4: "generative AI", 5: "audio"}
 RECUT_STAGE = "middle"  # the re-cuts of path C-R (flow R); their ids are an edit list's change_id
 DIAGNOSIS_REPORT = "04_final/diagnosis_report_v01.md"  # written when G1a ends the run (tm.diagnosis_report)
 REFRESHABLE = ("hook", "middle", "promise_cta", "fatigue")  # the stages a creative refresh can target (G1a override)
@@ -43,12 +44,16 @@ class Change:
     summary: str
     stage: str | None = None
     materials: tuple[str, ...] = ()
+    level: int | None = None        # a re-cut's level, 0 to 5 (refresh-ad recut.md section 2)
+    level_name: str | None = None   # its plain words: pure edit, graphics layer, own assets, repair AI, ...
+    level_note: str | None = None   # when the work can raise it ("1 when a card moves")
 
 
 @lru_cache(maxsize=None)
 def _load_file(path: Path) -> tuple[tuple[Change, ...], tuple[Change, ...]]:
     data = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
-    staged = tuple(Change(c["id"], c["layer"], c["method"], c["summary"], c["stage"], tuple(c["materials"]))
+    staged = tuple(Change(c["id"], c["layer"], c["method"], c["summary"], c["stage"], tuple(c["materials"]),
+                          c.get("level"), LEVELS.get(c.get("level")), c.get("level_note"))
                    for c in data["changes"])
     always = tuple(Change(c["id"], c["layer"], c["method"], c["summary"]) for c in data["always"])
     return staged, always
@@ -188,6 +193,14 @@ def _run_material(args: argparse.Namespace) -> int:
     return 0
 
 
+def _level(c: Change) -> str:
+    """A re-cut's level in the words the user is told it in ("level 0, pure edit: "), else nothing."""
+    if c.level is None:
+        return ""
+    note = f" ({c.level_note})" if c.level_note else ""
+    return f"level {c.level}, {c.level_name}{note}: "
+
+
 def _setup_changes(p: argparse.ArgumentParser) -> None:
     p.add_argument("--stage", required=True)
     p.add_argument("--material", choices=MATERIALS)
@@ -205,7 +218,7 @@ def _run_changes(args: argparse.Namespace) -> int:
                "changes": [c.__dict__ | {"materials": list(c.materials)} for c in listed],
                "always": [c.__dict__ | {"materials": list(c.materials)} for c in extra],
                "message": None if listed else unsupported_message(args.stage, args.material)}
-    text = "\n".join(f"{c.id}: {c.summary}" for c in [*listed, *extra]) if listed else payload["message"]
+    text = "\n".join(f"{c.id}: {_level(c)}{c.summary}" for c in [*listed, *extra]) if listed else payload["message"]
     cli.emit(args, payload, text)
     return 0
 

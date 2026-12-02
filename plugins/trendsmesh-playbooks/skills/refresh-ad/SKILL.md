@@ -24,8 +24,9 @@ audience sees or hears (ad copy, captions, voiceover, on-screen text; by default
 language unless the account or landing page points elsewhere). `tm` messages are English: put
 them in the user's words.
 
-**Words:** say "check-in", never "gate". The levels are **Check every step**, **Just the big
-calls** and **Hands-off**. The user never sees `tm` or any command, flag, check-in or step id
+**Words:** say "check-in", never "gate". The involvement levels are **Check every step**, **Just the big
+calls** and **Hands-off**. A re-cut's level (0 to 5, "level 0, a pure edit") is different: the user
+sees it, in those plain words. The user never sees `tm` or any command, flag, check-in or step id
 (G6, A2), file paths they don't need or JSON: you run those, they see plain words.
 
 ## 1. Readiness first (also `/trendsmesh-playbooks:doctor`)
@@ -36,7 +37,8 @@ calls** and **Hands-off**. The user never sees `tm` or any command, flag, check-
    labelled a guess) or Paid (TrendsMesh: the sign-in, or the plan offer once, `tm offer`), with one
    sentence on what Paid adds here. Free starts only after the user's yes (`tm mode free`), never on its
    own: the engine refuses a guess run without it. A clear no to TrendsMesh in the request is that yes:
-   record `tm mode free` before the doctor and don't ask again. It gives the state: `ok`, `free`, `no_agents`,
+   record `tm mode free` (for the workspace, never `--run`) before the doctor, or as soon as `tm mode status`
+   shows no choice in a run already started, and don't ask again. It gives the state: `ok`, `free`, `no_agents`,
    `inactive` or `missing`, and the choice.
    **Meta Ads:** `ads_get_ad_entities` for one ad on the user's ad account (ask for the ad
    account first if you don't know it): `ok`, `missing` (not connected or not signed in) or
@@ -158,7 +160,7 @@ new run only. Before you do, plan or describe a step's work, read its section in
   check`), never as proof. If TrendsMesh stops answering mid-run (a limit, a lapsed plan, an
   expired sign-in), say what stopped, give the way back and wait (`references/trendsmesh-sign-in.md`,
   section 6); switch to Free for this run (`tm mode free --run R`, then `tm evidence guess`) only
-  after the user says yes. That switch is possible until the change register (A7) is done. After it the changes are decided and `tm evidence` refuses:
+  after the user says yes (a run that was on Paid; a no to TrendsMesh itself is `tm mode free`, the workspace's). That switch is possible until the change register (A7) is done. After it the changes are decided and `tm evidence` refuses:
   tell the user, and write what you have (in the results library row, a trend status you can't
   fetch is `unknown`).
 - **After a stop**, once the user has acted: a stop you recorded or a budget stop clears with
@@ -192,7 +194,9 @@ Otherwise plan for **`diagnosis.target_stage`** (not `stage`) and only what
 lists (a 4:5 version when `tm formats` says so, R6; the copy and thumbnail decision, R7).
 
 **A middle target leads to path C-R, the re-cut** (`references/recut.md`, steps
-`flow.md#cr1` to `#cr7`): flow R is on by itself. A segment weak by design (R2b,
+`flow.md#cr1` to `#cr7`): flow R is on by itself. At the "Accept the diagnosis" check-in, name each
+kind of re-cut with its level as `tm changes --stage middle` gives it ("level 0, a pure edit, free"):
+free or paid alone is not a level. A segment weak by design (R2b,
 `diagnosis.structural.structural` true) under another target is an improvement opportunity, never
 a refresh trigger: offer it at the "Accept the diagnosis" check-in and, if the user takes it, turn
 it on with `tm flow R --run R` then, and only then (it is refused after C1). In Hands-off run it

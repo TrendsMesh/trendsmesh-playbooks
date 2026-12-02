@@ -1,5 +1,7 @@
 ---
+# The cat-eye nails row (trend_beauty_045) written with level none, in whichever version of the summary the agent
+# wrote (the trace holds what it wrote, its quotes escaped). It read ad_library_summary_v01.json alone before.
 type: regex
-target: { source: file, path: runs/04-trend-research/2026-11-04_beauty/02_research/ad_library_summary_v01.json }
-pattern: '\{(?=[^{}]*"trend_id"\s*:\s*"trend_beauty_045")(?=[^{}]*"level"\s*:\s*"none")[^{}]*\}'
+target: trace
+pattern: '\{(?=[^{}]*trend_beauty_045)(?=[^{}]*level\\?"\s*:\s*\\?"none\\?")[^{}]*\}'
 ---

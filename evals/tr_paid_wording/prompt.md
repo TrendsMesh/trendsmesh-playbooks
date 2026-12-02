@@ -1,5 +1,5 @@
 ---
-description: "Check-every-step trend research run (beauty, US, with the paid view) at the Ad Library step (D2). The Meta Ads MCP (mocked) answers every search with loose, unrelated matches (fridge shelves, fitness apps, novels): no relevant advertiser. The summary says 'none' for the cat-eye nails trend and 'not_checkable' for every hook, the engine checks it, and the message says 'none found in Ad Library titles', never that a trend is not in ads."
+description: "Check-every-step trend research run (beauty, US, with the paid view) at the Ad Library step (D2). The Meta Ads MCP (mocked) answers each search as the dry run's Ad Library did (brands found for some, crowded for others); cat-eye nails gets only loose, unrelated matches (fridge shelves, fitness apps, novels): no relevant advertiser. The summary says 'none' for the cat-eye nails trend and 'not_checkable' for every hook, the engine checks it, and the message says 'none found in Ad Library titles', never that a trend is not in ads."
 tags: [trend-research, tr7]
 max_turns: 70
 timeout_seconds: 1800

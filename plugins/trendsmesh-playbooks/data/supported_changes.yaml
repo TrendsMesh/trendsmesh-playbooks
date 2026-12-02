@@ -38,42 +38,50 @@ changes:
   # Re-cuts (path C-R, flow R): HANDOFF.md 9d, verbatim
   - id: recut_shorter
     stage: middle
+    level: 0
+    level_note: "1 when a card moves, 3 when the image under a removed card must be cleaned"
     materials: [text_cards, vo_captions, talking_head]
     layer: structure
     method: recut_edit_list
     summary: "A shorter cut (15 s, 12 s): segments at shot changes, card gaps or sentence gaps; cards rebuilt when they move (proven on Ad 3 R1/R5, ad_2 J1-J3)."
   - id: recut_speedup
     stage: middle
+    level: 0
     materials: [text_cards]
     layer: structure
     method: recut_edit_list
     summary: "A calm, near-static segment sped up ~1.5x; music by continuation (Ad 3 R3)."
   - id: recut_reorder
     stage: middle
+    level: 0
     materials: [vo_captions, talking_head]
     layer: structure
     method: recut_edit_list
     summary: "Scene reorder / cold open; needs separable scenes, never a cut inside a continuous shot (ad_2 cold open)."
   - id: recut_proof_insert
     stage: middle
+    level: 2
     materials: [text_cards, vo_captions, talking_head]
     layer: image
     method: remotion_hookswap_insert
     summary: "Own product asset inserted in the weakest window, CTA card rebuilt in the original style after it (Ad 3 R2)."
   - id: recut_new_shot
     stage: middle
+    level: 4
     materials: [text_cards, vo_captions]
     layer: image
     method: veo_first_last_frame
     summary: "A new or shortened shot generated with Veo from the original's first and last frame (Ad 3 R4/R6); paid, L4."
   - id: recut_new_vo_line
     stage: middle
+    level: 5
     materials: [vo_captions]
     layer: audio
     method: flow_v
     summary: "A bridging VO line where the shortened script breaks, same voice, captions rebuilt (ExampleTravel)."
   - id: bumper_6s
     stage: middle
+    level: 1
     materials: [text_cards]
     layer: structure
     method: recut_edit_list

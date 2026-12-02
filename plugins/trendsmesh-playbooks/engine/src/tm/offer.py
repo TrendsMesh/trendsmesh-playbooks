@@ -270,8 +270,13 @@ _MODE_TEXT = {
     "free": ("The user chose Free: the AI guesses trends, each labelled a guess. Open each run with one line saying so, "
              "and what TrendsMesh would add to this run; they can say 'connect TrendsMesh' any time."),
     "paid": "The user chose Paid: the run reads TrendsMesh. If TrendsMesh isn't ready, ask Free or Paid again.",
-    None: "No choice yet: when TrendsMesh isn't ready, ask Free or Paid (trendsmesh-sign-in.md). Never start guessing on your own.",
+    None: ("No choice yet: when TrendsMesh isn't ready, ask Free or Paid (trendsmesh-sign-in.md). Never start guessing "
+           "on your own. A clear no to TrendsMesh from the user (no account, no wish to sign up) is the Free choice: "
+           "tm mode free, for the workspace, without --run."),
 }
+_RUN_FREE = ("Free for this run only: a Paid user's yes to guesses for this one run, after TrendsMesh stopped or its "
+             "offer was declined. If the user said no to TrendsMesh itself, record it for the workspace instead: "
+             "tm mode free, without --run.")
 
 
 def _run_mode(args: argparse.Namespace) -> int:
@@ -285,12 +290,15 @@ def _run_mode(args: argparse.Namespace) -> int:
             if args.choice != "status":
                 s.trendsmesh_mode = args.choice if args.choice in MODES else None
                 state.save(run, s)
-            st = {**mode_status(ws), "mode": s.trendsmesh_mode, "run": str(args.run), "this_run_only": True}
+            ws_st = mode_status(ws)        # the run goes by its own choice, else the workspace's (`chosen_free`)
+            own = s.trendsmesh_mode
+            st = {**ws_st, "mode": own or ws_st["mode"], "run_mode": own, "workspace_mode": ws_st["mode"],
+                  "run": str(args.run), "this_run_only": own is not None}
         else:
             st = mode_status(ws) if args.choice == "status" else mode_set(ws, args.choice)
     except (OSError, ValueError) as exc:
         return cli.fail(args, str(exc))
-    text = _MODE_TEXT[st["mode"]]
+    text = _RUN_FREE if args.run and args.choice == "free" else _MODE_TEXT[st["mode"]]
     if st.get("legacy_skip"):
         text += (" This workspace skipped the TrendsMesh sign-in in an earlier version: that was not a choice of Free, so "
                  "ask Free or Paid once.")

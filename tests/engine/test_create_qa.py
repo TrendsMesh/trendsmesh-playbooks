@@ -371,3 +371,30 @@ def test_a_continuous_take_gets_no_no_cut_finding():
     assert not [f for f in organic_qa.rubric_takes(qa, None, speech=False)["findings"] if "no cut" in f]
     qa["cut_offsets"] = take_qa.offsets([], [3.0, 7.0])
     assert [f for f in organic_qa.rubric_takes(qa, None, speech=False)["findings"] if "no cut" in f]
+
+
+# --- S7: what the latest edit already has (the ca_caption_on_face eval) ------------------
+
+HIT = {"kind": "text_over_face", "message": "caption 2 covers a face in presenter at 2.40 s"}
+
+
+def test_s7_names_the_recorded_layer_check_and_its_collision(run):
+    """A layer check already in the run is read, not run again: the agent went looking for tools it could not run and
+    never said the caption covered the face."""
+    _edit(run, collisions=[HIT])
+    found = create_qa.edit_found(run)
+    assert "03_wip/qa/edit_v01_layers_v01.json" in found and "covers a face in presenter at 2.40 s" in found
+    assert "Nothing is shown" in found and "next version of the edit (S6)" in found
+
+
+def test_s7_says_what_is_measured_already_and_what_is_missing(run):
+    _edit(run)
+    found = create_qa.edit_found(run)
+    assert "03_wip/qa/edit_v01_layers_v01.json" in found and "no collision" in found
+    assert "no take QA yet" in found
+    _qa(run, EDIT, lufs=-14.0)
+    assert "03_wip/qa/edit_v01_qa_v01.json" in create_qa.edit_found(run)
+
+
+def test_s7_says_nothing_before_there_is_an_edit(run):
+    assert create_qa.edit_found(run) is None
