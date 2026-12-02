@@ -158,7 +158,7 @@ def test_the_voiceover_text_is_one_count_everywhere(ov, capsys):
     joined = " ".join(LINES)
     assert organic_pack.voice_text(pack) == [joined]
     numbers = organic_pack.voice_numbers(pack)
-    assert numbers == {"characters": len(joined), "credits": len(joined) * 0.5, "model": "eleven_v4", "rate": 0.5,
+    assert numbers == {"characters": len(joined), "credits": len(joined), "model": "eleven_v4", "rate": 1.0,
                        "rule": organic_pack.VOICE_RULE}
     assert models._pack_units(pack)["characters"] == len(joined)
     assert sum(map(len, organic_pack.voice_text({**pack, "speech": {"route": "elevenlabs_lipsync"}}))) == \
@@ -167,18 +167,18 @@ def test_the_voiceover_text_is_one_count_everywhere(ov, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["files"] == ["03_wip/vo_text_v01.txt"] and out["characters"] == len(joined)
     assert (run.path / "03_wip" / "vo_text_v01.txt").read_text(encoding="utf-8") == joined
-    assert f"{len(joined)} characters × 0.5 = {len(joined) * 0.5:g} credits" in out["message"]
+    assert f"{len(joined)} characters × 1 = {len(joined)} credits" in out["message"]
 
 
 def test_a_refused_voice_line_says_the_exact_line_to_write(ov):
     _, pack = ov
     chars = organic_pack.voice_numbers(pack)["characters"]
-    line = {"what": "voiceover", "item": None, "model": "eleven_v4", "criteria": None, "unit_price": 0.5,
-            "unit": "character", "units": chars - 4, "cost": (chars - 4) * 0.5, "kind": "voice_credits",
+    line = {"what": "voiceover", "item": None, "model": "eleven_v4", "criteria": None, "unit_price": 1.0,
+            "unit": "character", "units": chars - 4, "cost": chars - 4, "kind": "voice_credits",
             "price_file": None, "checked": None}
     out = []
     organic_pack._voice({**pack, "cost": {"lines": [line]}}, line["units"], [0], out)
-    assert out[0].todo == (f"Write the voice line as {chars} characters × 0.5 = {chars * 0.5:g} credits (kind "
+    assert out[0].todo == (f"Write the voice line as {chars} characters × 1 = {chars} credits (kind "
                            "voice_credits, unit character, model eleven_v4).")
 
 

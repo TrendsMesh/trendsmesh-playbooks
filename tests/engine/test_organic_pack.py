@@ -184,12 +184,12 @@ def test_a_model_outside_the_registry_still_needs_its_ranking(tmp_path):
 def test_voice_credits_are_the_said_characters(tmp_path, animatic_ready):
     run = _pet_run(tmp_path, "p3")
     pack = _pack("p3_sections_pack.json")
-    pack["cost"]["lines"][2].update({"units": 300, "cost": 150})
-    pack["cost"]["totals"]["voice_credits"] = 150
+    pack["cost"]["lines"][2].update({"units": 300, "cost": 300})
+    pack["cost"]["totals"]["voice_credits"] = 300
     problems = _check(run, pack)
     assert _fields(problems) == ["cost.lines"] and "price 300 characters, and the text sent to ElevenLabs holds 319" \
         in problems[0].what
-    assert problems[0].todo == ("Write the voice line as 319 characters × 0.5 = 159.5 credits (kind voice_credits, unit "
+    assert problems[0].todo == ("Write the voice line as 319 characters × 1 = 319 credits (kind voice_credits, unit "
                                 "character, model eleven_v4).")      # #140: the exact line, not a guess
     pack = _pack("p3_sections_pack.json")
     pack["speech"]["route"] = "h3_narrator"
@@ -428,7 +428,8 @@ def test_two_video_models_in_one_section_refused(tmp_path):
 
 @pytest.mark.private_data
 @pytest.mark.parametrize("model,recipe", [("bytedance/seedance-2.0", "seedance-2.0.md"),
-                                          ("bytedance/seedance-2.5", "seedance-2.5.md")])
+                                          ("bytedance/seedance-2.5", "seedance-2.5.md"),
+                                          ("kwaivgi/kling-v4.0", "kling-v4.0.md")])
 def test_the_registrys_best_video_models_have_their_recipes(tmp_path, model, recipe):
     """The queued ruling: the registry's best image-to-video models are never refused with "Write its recipe first"."""
     run = _pet_run(tmp_path, "p4")
@@ -826,7 +827,7 @@ def test_a_requested_redo_is_a_priced_line(tmp_path, capsys):
 # --- #88: the voiceover's credits at the model's rate, its pace, and numbers in words -------------------
 
 def _voiced(route="elevenlabs_narrator", model="eleven_v4", texts=("Trzy psy kręcą się w kółko.",), seconds=4.0,
-            unit_price=0.5):
+            unit_price=1.0):
     lines = [{"n": i + 1, "text": t, "speaker": "narrator", "shot": "s", "at": [0, seconds]} for i, t in enumerate(texts)]
     chars = sum(len(t) for t in texts)
     line = {"what": "voiceover", "item": None, "model": model, "criteria": None, "unit_price": unit_price,
@@ -845,12 +846,16 @@ def _voice_problems(pack):
 
 
 def test_voice_credits_are_priced_at_the_models_rate():
-    """Point 3: the pack priced the voiceover at 1 credit a character, twice what v4 used (214 against 105)."""
+    """Point 3: a line priced at another rate than its model's is refused. v4 is 1 credit a character, the pricing
+    page's (#186; a run on 0.11.0 was billed 0.5), v4 Turbo 0.5."""
     pack, _ = _voiced()
     assert _voice_problems(pack) == []
-    pack, _ = _voiced(unit_price=1)
+    pack, _ = _voiced(unit_price=0.5)
     (p,) = _voice_problems(pack)
-    assert p.field == "cost.lines[0].unit_price" and "0.5" in p.todo and "eleven_v4" in p.what
+    assert p.field == "cost.lines[0].unit_price" and "× 1 =" in p.todo and "eleven_v4" in p.what
+    assert "costs 1 credit a character, not 0.5" in p.what
+    pack, _ = _voiced(model="eleven_v4_turbo", unit_price=0.5)
+    assert _voice_problems(pack) == []
     pack, _ = _voiced(model="eleven_multilingual_v2", unit_price=1)
     assert _voice_problems(pack) == []
     pack, _ = _voiced(model="elevenlabs", unit_price=1)            # an older pack's name: the general rate
@@ -958,20 +963,20 @@ def test_the_pack_check_gives_the_voice_numbers_and_warns_of_a_slow_voice(tmp_pa
     run = _pet_run(tmp_path, "p3")
     pack = _pack("p3_sections_pack.json")
     bad = copy.deepcopy(pack)
-    bad["cost"]["lines"][2].update({"units": 300, "cost": 150})
-    bad["cost"]["totals"]["voice_credits"] = 150
+    bad["cost"]["lines"][2].update({"units": 300, "cost": 300})
+    bad["cost"]["totals"]["voice_credits"] = 300
     code, out = _cli(capsys, "organic", "pack", "check", "--run", str(run.path), "--file", _write(run, bad),
                      "--stage", "pack", "--today", "2026-11-07")
-    assert code == 2 and out["voice"] == {"characters": 319, "credits": 159.5, "model": "eleven_v4", "rate": 0.5,
+    assert code == 2 and out["voice"] == {"characters": 319, "credits": 319, "model": "eleven_v4", "rate": 1.0,
                                           "rule": organic_pack.VOICE_RULE}
-    assert "Write the voice line as 319 characters × 0.5 = 159.5 credits" in out["message"]
+    assert "Write the voice line as 319 characters × 1 = 319 credits" in out["message"]
     history = voice_pace.history_path(run, pack["channel"])
     history.parent.mkdir(parents=True, exist_ok=True)
     voice = voice_pace.voice_of(pack)                             # the fixture's picked voice
     history.write_text("".join(json.dumps({"voice_id": voice, "name": voice, "wps": w, "run": f"r{i}"})
                                + "\n" for i, w in enumerate((2.40, 2.46, 2.52))), encoding="utf-8")
     out = _pack_cli(capsys, run, _write(run, pack, 2))
-    assert out["voice"]["characters"] == 319 and "319 characters × 0.5 = 159.5 credits" in out["message"]
+    assert out["voice"]["characters"] == 319 and "319 characters × 1 = 319 credits" in out["message"]
     pace = out["voice_pace"]
     assert pace["slow"] is True and pace["estimate"]["said"] == "from 3 earlier recordings of this voice on the channel"
     assert "Before the voiceover is paid for" in out["message"] and "cut about" in out["message"]

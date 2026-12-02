@@ -35,12 +35,12 @@ Sources:
 
 ## Credits
 
-- **0.5 credits a character** on v4: what ElevenLabs billed (its `character-cost` answer header) in the owner's run,
-  105 credits for 214 characters and 231 for 473. The docs give no number for v4: they say it "uses the same credit
-  pricing as our other Text to Speech models", 1 credit a character on Multilingual v2 and "50% lower price per
-  character" on Flash v2.5; the API price list has v4 at $0.08 per 1,000 characters, as Multilingual v2. The rate
-  lives in `engine/src/tm/tts_models.py`; read the account's real cost from the take's `credits_used` and correct the
-  table when it differs.
+- **1 credit a character** on v4: the pricing page, read 2026-12-02 (issue #186), as Multilingual v2; the API price
+  list has v4 at $0.08 per 1,000 characters, as Multilingual v2, and v4 Turbo at $0.04 (0.5 a character). The
+  owner's run on 0.11.0 was billed 0.5 a character (its `character-cost` answer header, 105 credits for 214
+  characters and 231 for 473), so 1 is the safe side of a budget until a new live reading. The rate lives in the
+  model registry (`data/models/registry.yaml`, read by `engine/src/tm/tts_models.py`); read the account's real cost
+  from the take's `credits_used` and correct the registry when it differs.
 - An estimate is the text's characters × the rate (`tts_models.credits`). The pack check holds the voice line to it.
 - A re-record is priced the same way. When the approved voice budget no longer covers it, the engine refuses the call
   before anything is sent and names the total to ask for: what the run has already spent plus this estimate. The

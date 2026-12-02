@@ -137,8 +137,8 @@ def test_the_voice_is_priced_in_credits_from_the_registry(tmp_path):
     voice = _by_label(models.page_json(run), "voice")
     said = len(" ".join(ln["text"] for ln in pack["script"]["lines"] if ln["speaker"] != "none"))  # as sent (#140)
     assert said == organic_pack.voice_numbers(pack)["characters"] == models._pack_units(pack)["characters"]
-    assert voice["ElevenLabs Eleven v4"]["cost_text"] == f"≈ {said * 0.5:,.0f} credits"
-    assert "0.5 credits per character" in voice["ElevenLabs Eleven v4"]["means"]
+    assert voice["ElevenLabs Eleven v4"]["cost_text"] == f"≈ {said:,.0f} credits"   # 1 credit a character (#186)
+    assert "1 credit per character" in voice["ElevenLabs Eleven v4"]["means"]
 
 
 def test_the_choice_on_the_page_is_what_e1_starts_from(tmp_path, capsys):

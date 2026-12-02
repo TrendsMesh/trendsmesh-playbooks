@@ -4,6 +4,11 @@ What changed in each version of the TrendsMesh playbooks plugin.
 
 ## Unreleased
 
+- **Kling 4.0 for image to video.** The Models page offers Kling 4.0 at 720p among the best image-to-video models,
+  $0.157 a second ($2.36 for 15 seconds). It makes the sound and a spoken line itself. MiniMax H3 stays the one
+  selected in advance.
+- **An Eleven v4 voiceover is estimated at 1 credit a character, as ElevenLabs' pricing page says.** It was 0.5, the
+  rate one earlier run was billed. A voice budget now errs on the high side until a new reading of what is billed.
 - **Saying no to TrendsMesh is remembered for the workspace, not just one run.** Claude sometimes saved Free for the
   current run only, so the next run asked again. A run that has no choice of its own now also goes by the
   workspace's Free or Paid, instead of asking again.

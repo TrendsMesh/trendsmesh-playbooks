@@ -17,7 +17,7 @@ def _ids(rows):
 
 def test_the_shipped_registry_and_aliases_pass_their_own_check():
     assert reg.validate(reg.load(), reg.aliases()) == []
-    assert reg.checked() == date(2026, 11, 24)
+    assert reg.checked() == date(2026, 12, 2)
 
 
 def test_the_stars_are_section_4s():
@@ -44,7 +44,7 @@ def test_the_groups_of_photos_and_image_to_video():
     video = {g: {r["model"] for r in reg.active("image_to_video") if r["group"] == g} for g in reg.GROUPS}
     assert video == {"budget": {"alibaba/wan-3", "xai/grok-imagine-video-1.5"},
                      "suggested": {"minimax/h3", "google/gemini-omni-1.2-flash"},
-                     "best": {"bytedance/seedance-2.5", "bytedance/seedance-2.0"}}
+                     "best": {"bytedance/seedance-2.5", "bytedance/seedance-2.0", "kwaivgi/kling-v4.0"}}
 
 
 @pytest.mark.parametrize("model, variant, usd, per", [
@@ -56,15 +56,48 @@ def test_the_groups_of_photos_and_image_to_video():
     ("bytedance/seedance-2.0", "720p", 0.18, "second"), ("bytedance/seedance-2.5", "720p", 0.2312, "second"),
     ("kwaivgi/kling-avatar-v2", "std", 0.056, "second"), ("prunaai/p-video-avatar", "720p", 0.025, "second"),
     ("prunaai/p-video-upscale", "standard", 0.02, "second"), ("topazlabs/video-upscale", "1080p", 0.0186, "second"),
+    ("kwaivgi/kling-v4.0", "720p", 0.157, "second"),
 ])
 def test_section_4s_prices(model, variant, usd, per):
     price = reg.price(model, variant)
-    assert (price["usd"], price["per"], price["checked"]) == (usd, per, "2026-11-24")
+    assert (price["usd"], price["per"], price["checked"]) == (usd, per, "2026-12-02")
+
+
+@pytest.mark.parametrize("model, credits, per, checked", [
+    ("eleven_v4", 1.0, "character", "2026-12-02"),            # the pricing page's 1 credit, the safe side (#186)
+    ("eleven_v4_turbo", 0.5, "character", "2026-12-02"), ("eleven_multilingual_v2", 1.0, "character", "2026-12-02"),
+    ("eleven_flash_v2_5", 0.5, "character", "2026-12-02"), ("eleven_text_to_sound_v3", 40, "second", "2026-12-02"),
+    ("eleven_multilingual_sts_v2", 1000, "minute", "2026-12-02"), ("voice_isolator", 1000, "minute", "2026-12-02"),
+    ("scribe_v3", 330, "minute", "2026-12-02"),
+    ("music_v2_5", 77.5, "second", "2026-12-02"),             # the billed rate, kept until a live reading (#186)
+    ("instant_voice_cloning", 0, "run", "2026-12-02"),        # no date of its own: the file's
+])
+def test_the_elevenlabs_prices_read_on_2026_12_02(model, credits, per, checked):
+    price = reg.price(model, "default")
+    assert (price["credits"], price["per"], str(price["checked"])) == (credits, per, checked)
+
+
+def test_propainter_keeps_its_own_date():
+    assert str(reg.price("jd7h/propainter", "default")["checked"]) == "2026-11-05"
+
+
+def test_kling_4_is_best_for_image_to_video_at_720p_with_no_star():
+    """#186: the owner's decision after the 2026-12-02 test; MiniMax H3 keeps the star."""
+    rows = [r for r in reg.active("image_to_video") if r["model"] == "kwaivgi/kling-v4.0"]
+    assert [(r["variant"], r["group"], r["star"]) for r in rows] == [("720p", "best", False)]
+    assert reg.star("image_to_video")["model"] == "minimax/h3"
+    assert reg.send("kwaivgi/kling-v4.0", "720p") == {"resolution": "720p"}   # its default is 1080p
+    kling = reg.model("kwaivgi/kling-v4.0")
+    assert set(kling["tasks"]) == {"image_to_video"} and kling["recipe"] == "kling-v4.0.md"
+    assert "start_image" in kling["inputs"] and not any("audio" in i for i in kling["inputs"])
+    assert reg.variants("kwaivgi/kling-v4.0")["720p"]["live"] == {
+        "criteria": "model variant=no-video-input, target resolution=720p"}
 
 
 def test_a_price_per_15_s_is_what_the_issue_shows():
     assert round(reg.price("minimax/h3", "768P")["usd"] * 15, 2) == 1.20
     assert round(reg.price("bytedance/seedance-2.5", "720p")["usd"] * 15, 2) == 3.47
+    assert reg.price("kwaivgi/kling-v4.0", "720p")["usd"] * 15 == pytest.approx(2.355)   # #186's $2.36
     assert round(reg.price("google/gemini-omni-1.2-flash", "720p")["usd"] * 10, 2) == 1.05
     assert round(reg.price("topazlabs/video-upscale", "1080p")["usd"] * 15, 2) == 0.28
 
@@ -178,8 +211,8 @@ def test_the_disclosure_markers_cover_every_paid_model():
 
 
 def test_the_registry_is_stale_after_30_days():
-    assert not reg.stale(date(2026, 12, 24))
-    assert reg.stale(date(2026, 12, 25))
+    assert not reg.stale(date(2027, 1, 1))
+    assert reg.stale(date(2027, 1, 2))
 
 
 def _cli(capsys, *argv):

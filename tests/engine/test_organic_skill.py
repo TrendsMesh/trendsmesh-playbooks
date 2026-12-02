@@ -30,7 +30,8 @@ VERBATIM_RECIPES = ("minimax-h3.md", "gpt-image-2.md", "veo-3.1.md")   # the han
 README = ("README.md",)   # the handoff's, its model lists and prices moved to the model registry (#115)
 OWN_RECIPES = ("seedance-2.0.md", "kling-avatar-v2.md",   # the plugin's, from the handoff's pet-store research
                "seedance-2.5.md", "p-video-upscale.md")
-REGISTRY_RECIPES = ("topaz-video-upscale.md",)   # the plugin's, from Replicate's page and the owner's test (#115)
+REGISTRY_RECIPES = ("topaz-video-upscale.md",   # the plugin's, from Replicate's page and the owner's test (#115)
+                    "kling-v4.0.md")            # and Kling 4.0's (#186)
 VOICE_RECIPES = ("eleven-v4.md",)   # the plugin's, from ElevenLabs' docs and the owner's live run (#88)
 PRESENTER_RECIPES = ("gemini-omni-1.2-flash.md",)   # the plugin's, from Replicate's page and the owner's run (#95)
 ROUTED_RECIPES = {   # every model the engine itself sends a take to (the registry's selected image-to-video model, a

@@ -297,7 +297,8 @@ def _rows(run: RunFolder, sections: dict[str, str], units: dict, *, face: bool, 
             words = [row["good_for"]]
             if unit_price is not None:
                 each = {"price": f"{unit_price:g}", "unit": t(f"per_{per}")}
-                money = t("unit_credits", **each) if "credits" in price else t("unit_price", **each)
+                credits = t("unit_credit", **each) if unit_price == 1 else t("unit_credits", **each)   # 1 credit
+                money = credits if "credits" in price else t("unit_price", **each)
                 words.append(money if unit_price else t("free"))
             option["means"] = " · ".join(w for w in words if w)
             if face and "photoreal_face" in row["cannot"] and sid not in ("images", "photos"):

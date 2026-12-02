@@ -10,7 +10,8 @@ https://elevenlabs.io/docs/capabilities/music and .../api-reference/music/compos
 - Credits per second: the docs say "Eleven Music 900 credits per minute" (15 a second) and call it approximate, with
   no rate per model. Refresh an ad's takes on 2026-11-05 cost about that (220 credits for 14.5 s). The owner's live
   run of Create an ad on 0.12.0 was billed about 1,550 credits for one 20 s `music_v2_5` take, 77.5 a second: five
-  times the docs. The billed rate is the one used, and a model not listed is priced at the highest rate listed, so
+  times the docs. The pricing page still says about 15 a second (2026-12-02), and #186 asks for a new live
+  reading. The billed rate is the one used, and a model not listed is priced at the highest rate listed, so
   an estimate is never below what ElevenLabs charges.
 - The plan: `music_v2` and `music_v2_5` take `{"chunks": [...]}`, each chunk either generated
   (`{"text", "duration_ms" (3,000 to 120,000), "positive_styles": [...], "negative_styles"?, "context_adherence"?,

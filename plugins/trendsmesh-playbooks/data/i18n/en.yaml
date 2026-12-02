@@ -1010,6 +1010,7 @@ organic:
     total: "This video on Replicate:"
     own_model: Your own model (its name on Replicate or ElevenLabs), if you want another
     unit_credits: "{price} credits per {unit}"
+    unit_credit: "{price} credit per {unit}"
     free: free
     per_image: image
     per_second: second

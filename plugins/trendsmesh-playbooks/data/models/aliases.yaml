@@ -66,6 +66,10 @@ bytedance/seedance-2.5:
   arena: [seedance-2.5, "Dreamina Seedance 2.5 (720p)"]
   artificial_analysis: ["Dreamina Seedance 2.5"]
   replicate: bytedance/seedance-2.5
+kwaivgi/kling-v4.0:
+  arena: [kling-4.0-20261103, "Kling 4.0"]
+  artificial_analysis: ["Kling 4.0"]
+  replicate: kwaivgi/kling-v4.0
 google/veo-3.1-fast:
   arena: [veo-3.1-fast, "Veo 3.1 Fast (Audio)", "Veo 3.1 Fast (Audio, 1080p)"]
   artificial_analysis: ["Veo 3.1 Fast"]

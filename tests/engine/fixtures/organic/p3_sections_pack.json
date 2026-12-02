@@ -73,10 +73,10 @@
        "unit_price": 0.08, "unit": "second of output video", "units": 13, "cost": 1.04, "kind": "ai_usd",
        "price_file": "02_research/models/prices_2026-11-06_v01.json", "checked": "2026-11-06"},
       {"what": "voiceover, 319 characters", "item": null, "model": "eleven_v4", "criteria": null,
-       "unit_price": 0.5, "unit": "character", "units": 319, "cost": 159.5, "kind": "voice_credits",
+       "unit_price": 1.0, "unit": "character", "units": 319, "cost": 319, "kind": "voice_credits",
        "price_file": null, "checked": null}
     ],
-    "totals": {"ai_usd": 1.134, "voice_credits": 159.5},
+    "totals": {"ai_usd": 1.134, "voice_credits": 319},
     "currency_note": null
   },
   "facts": [

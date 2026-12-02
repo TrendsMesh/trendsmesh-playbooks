@@ -19,7 +19,7 @@
 # the maintainer applies exactly the decisions the owner writes there.
 
 version: 1
-checked: 2026-11-24          # the day the prices were read on Replicate and ElevenLabs
+checked: 2026-12-02          # the day the prices were read on Replicate and ElevenLabs
 tested: 2026-11-17           # the owner's blind test that set the groups and the stars
 
 tasks:
@@ -274,6 +274,21 @@ models:
       text_to_video: [{variant: 720p, group: best}]
       talking_person: [{variant: 720p, group: best}]
 
+  - id: kwaivgi/kling-v4.0
+    provider: replicate
+    status: active
+    name: Kling 4.0
+    good_for: Lively image-to-video with its own sound and spoken lines, word for word.
+    recipe: kling-v4.0.md
+    inputs: [prompt, start_image, end_image, middle_images, reference_images, reference_videos, base_video, resolution, duration, aspect_ratio]
+    cannot: []
+    tested: {date: 2026-12-02, result: "best for image to video (720p)"}
+    variants:
+      # Replicate's default is 1080p. With a video input (base_video, reference_videos) another tier bills it.
+      720p: {send: {resolution: 720p}, price: {usd: 0.157, per: second}, live: {criteria: "model variant=no-video-input, target resolution=720p"}}
+    tasks:
+      image_to_video: [{variant: 720p, group: best}]
+
   - id: google/veo-3.1-fast
     provider: replicate
     status: active
@@ -405,8 +420,9 @@ models:
     cannot: [speed]
     tested: {date: 2026-11-17, result: "suggested voiceover"}
     variants:
-      # Billed 0.5 credits a character in the owner's live run on 0.11.0 (the character-cost header).
-      default: {send: {}, price: {credits: 0.5, per: character, checked: 2026-11-12}}
+      # The pricing page gives 1 credit a character (2026-12-02); the owner's live run on 0.11.0 was billed 0.5 (the
+      # character-cost header). 1 is kept as the safe side of a budget until a new live reading (#186).
+      default: {send: {}, price: {credits: 1.0, per: character, checked: 2026-12-02}}
     tasks:
       voiceover: [{variant: default, group: suggested, star: true}]
 
@@ -420,7 +436,7 @@ models:
     cannot: [speed]
     tested: {date: 2026-11-17, result: "budget voiceover"}
     variants:
-      default: {send: {}, price: {credits: 0.5, per: character, checked: 2026-11-12}}
+      default: {send: {}, price: {credits: 0.5, per: character, checked: 2026-12-02}}
     tasks:
       voiceover: [{variant: default, group: budget}]
 
@@ -434,7 +450,7 @@ models:
     cannot: [language_code]
     tested: {date: 2026-11-05, result: "Refresh an ad's line among the original's sentences (variants.md section 3)"}
     variants:
-      default: {send: {}, price: {credits: 1.0, per: character, checked: 2026-11-24}}
+      default: {send: {}, price: {credits: 1.0, per: character, checked: 2026-12-02}}
     tasks: {}
 
   - id: eleven_flash_v2_5
@@ -447,7 +463,7 @@ models:
     cannot: []
     tested: {date: 2026-11-12, result: "not suggested"}
     variants:
-      default: {send: {}, price: {credits: 0.5, per: character, checked: 2026-11-24}}
+      default: {send: {}, price: {credits: 0.5, per: character, checked: 2026-12-02}}
     tasks: {}
 
   - id: eleven_text_to_sound_v3
@@ -489,7 +505,7 @@ models:
     cannot: []
     tested: {date: 2026-11-17, result: "suggested voice changer"}
     variants:
-      default: {send: {}, price: {credits: 1000, per: minute, checked: 2026-11-24}}
+      default: {send: {}, price: {credits: 1000, per: minute, checked: 2026-12-02}}
     tasks:
       voice_changer: [{variant: default, group: suggested, star: true}]
 
@@ -504,8 +520,9 @@ models:
     tested: {date: 2026-11-12, result: "kept as it is (not part of the 2026-11-17 test)"}
     variants:
       # Billed about 1,550 credits for a 20 s take in the owner's live run (0.12.0): 77.5 a second, five times the
-      # docs' "900 credits per minute".
-      default: {send: {}, price: {credits: 77.5, per: second, checked: 2026-11-12}}
+      # docs' "900 credits per minute". The pricing page still says about 15 a second (2026-12-02); #186 asks the
+      # reviewer for a live reading, and 77.5 stays until then.
+      default: {send: {}, price: {credits: 77.5, per: second, checked: 2026-12-02}}
     tasks:
       music: [{variant: default, group: suggested, star: true}]
 
@@ -548,7 +565,7 @@ models:
     cannot: []
     tested: {date: 2026-11-12, result: "kept as it is"}
     variants:
-      default: {send: {}, price: {credits: 330, per: minute, checked: 2026-11-24}}
+      default: {send: {}, price: {credits: 330, per: minute, checked: 2026-12-02}}
     tasks:
       transcription: [{variant: default, group: suggested, star: true}]
 

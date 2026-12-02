@@ -1014,8 +1014,8 @@ def _voice(pack: dict, units: float, lines: list[int], out: list[Problem]) -> No
             model = str(line.get("model"))   # a model the table does not list (an older pack's "elevenlabs" too) is
             rate = tts_models.rate(model)    # priced at the general 1 a character, the higher rate
             if abs(line["unit_price"] - rate) > TOL or line["unit"] != "character":
-                _bad(out, f"{field}.unit_price", f"{line['what']}: {model} costs {rate:g} credits a character, not "
-                     f"{line['unit_price']:g} per {line['unit']}.",
+                _bad(out, f"{field}.unit_price", f"{line['what']}: {model} costs {rate:g} "
+                     f"credit{'' if rate == 1 else 's'} a character, not {line['unit_price']:g} per {line['unit']}.",
                      f"Write the voice line as {voice_line(voice_numbers(pack, model))}.")
     elif lines:
         _bad(out, f"cost.lines[{lines[0]}].kind", f"Voice credits are priced, and the route is {route}.",

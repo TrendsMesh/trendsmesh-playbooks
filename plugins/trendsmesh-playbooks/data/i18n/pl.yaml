@@ -514,6 +514,7 @@ strings:
       total: "Ten film na Replicate:"
       own_model: Twój własny model (jego nazwa na Replicate lub w ElevenLabs), jeśli chcesz inny
       unit_credits: "{price} kredytów za {unit}"
+      unit_credit: "{price} kredyt za {unit}"
       free: bezpłatnie
       per_image: obraz
       per_second: sekundę

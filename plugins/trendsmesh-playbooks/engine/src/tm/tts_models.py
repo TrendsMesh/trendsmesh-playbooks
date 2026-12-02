@@ -12,9 +12,10 @@ https://elevenlabs.io/docs/overview/models, .../capabilities/text-to-speech/elev
   (refresh-ad `references/variants.md` section 3).
 - Credits per character: the docs say Multilingual v2 is 1 credit a character and Flash v2.5 costs "50% lower price
   per character"; for v4 they say only that it "uses the same credit pricing as our other Text to Speech models",
-  with no number. The v4 rate here is the one ElevenLabs billed (its `character-cost` header) in the owner's live
-  run on 0.11.0: 105 credits for 214 characters and 231 for 473, 0.5 a character. A model not listed here is priced
-  at the docs' general "1 credit per character", the higher rate.
+  with no number. The pricing page, read 2026-12-02, gives v4 1 credit a character; the owner's live run on 0.11.0
+  was billed 0.5 (its `character-cost` header: 105 credits for 214 characters and 231 for 473). The registry keeps 1,
+  the safe side of a budget, until a new live reading (#186). A model not listed here is priced at the docs' general
+  "1 credit per character", the higher rate.
 - `language_code` (ISO 639-1, ISO 639-3 for a few): "This parameter is not supported for multilingual_v2 models"; any
   other model takes it, and one that does not support the given language ignores it.
 - Speed: "Style and Speed sliders are not available in Eleven v4", so a v4 request sends no `speed`, and a speed
