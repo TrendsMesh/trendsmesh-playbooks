@@ -44,15 +44,27 @@ BRIEF = LD / "04_final" / "brief_pack_v01.json"
 PLUGIN_BLOCKS = Path(__file__).parent / "fixtures" / "creative_brief" / "ld_plugin_blocks.json"
 
 
-def brief() -> dict:
-    """The reference brief, its texts unchanged, with the plugin blocks of `PLUGIN_BLOCKS` merged in and its trend
-    rows' sources in plain words (`plain_sources`)."""
+RIVAL = "Yogi Wisdom"   # the advertiser the tests' saturation files name for C3's "lucid dream" check
+
+
+def brief(rival: str = RIVAL) -> dict:
+    """The reference brief, its texts unchanged, with the plugin blocks of `PLUGIN_BLOCKS` merged in, its trend
+    rows' sources in plain words (`plain_sources`) and its found competitor named (`named_competitor`)."""
     data = private.alias(json.loads(BRIEF.read_text(encoding="utf-8")))
     blocks = json.loads(PLUGIN_BLOCKS.read_text(encoding="utf-8"))
     data["meta"]["plugin"] = blocks["meta"]["plugin"]
     for concept in data["concepts"]:
         concept["plugin"] = blocks["concepts"][concept["id"]]["plugin"]
-    return plain_sources(data)
+    return named_competitor(plain_sources(data), rival)
+
+
+def named_competitor(data: dict, rival: str) -> dict:
+    """CB4: a "competitor found" row names the advertiser its check found. The reference brief's C3 row says only
+    "Competitor found that speaks to age (…)"; it becomes "Competitor found: <rival>, a page that speaks to age (…)"."""
+    for concept in data["concepts"]:
+        row = next(r for r in concept["glance"] if r["label"] == "Competition")
+        row["text"] = row["text"].replace("Competitor found that", f"Competitor found: {rival}, a page that", 1)
+    return data
 
 
 def plain_sources(data: dict) -> dict:

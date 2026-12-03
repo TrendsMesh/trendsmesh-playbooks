@@ -48,7 +48,8 @@ the concepts and every sentence of the brief, with its source (R3).
 - "Rising hook", "Rising topic", "Rising format", "Rising sound": the first glance row names the
   trend's kind. A `hook_trend` is a hook, never a format (CB6).
 - "competitor found" and "none found in Ad Library titles" (CB4): never "this hook is unused" or
-  "not in ads". The Ad Library returns titles only.
+  "not in ads". The Ad Library returns titles only. "Competitor found" names the advertisers as the
+  saturation file names them, in the brief and on the card, never only a description of them.
 - Never "no category trend" (CB2): show the trends that fit best.
 - "organic only" (CB9): a sound not licensed for ads.
 - "directional" (CB1): a persona from thin data, in every output.

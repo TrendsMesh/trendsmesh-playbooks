@@ -98,6 +98,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
   the step before the first paid call instead of stopping there.
 - **A local copy of the run page no longer suggests answering on it.** Without a publishing tool the page can't save
   choices, so you answer in chat; Claude no longer offers a "Saved, read my choices" reply for it.
+- **Creative brief: a competitor found in the Ad Library is named.** A concept's Competition row says which
+  advertiser runs the ads, as the Ad Library check found it, never only "a wellness page". The brief check refuses a
+  row that names none of them.
 
 ## 0.14.1
 

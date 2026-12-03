@@ -976,13 +976,19 @@ CB_SATURATION = [("C1", "dream diary", "none_found", [], "all noise (stationery 
 
 def _ld_brief() -> dict:
     """The dry run's brief, its trend rows' sources in words and their trend ids in `source_ref` (issue #132: the
-    page shows no trend id, and tm brief check refuses one in a source)."""
+    page shows no trend id, and tm brief check refuses one in a source), and its found competitor named as
+    CB_SATURATION names it (CB4: the dry run's C3 row said only "Competitor found that speaks to age")."""
     brief = json.loads((LD_FIX / "brief_pack_v01.json").read_text(encoding="utf-8"))
+    found = {c: adv for c, _q, v, adv, _n in CB_SATURATION if v == "competitor_found"}
     for c in brief["concepts"]:
         trend, row = (c.get("plugin") or {}).get("trend"), c["glance"][0]
         if trend and "TrendsMesh trend" in row["source"]:
             row["source_ref"] = row["source"]
             row["source"] = f'TrendsMesh: {row["label"]} "{trend["name"]}", pulled 4 November'
+        if c["id"] in found:
+            comp = next(r for r in c["glance"] if r["label"] == "Competition")
+            comp["text"] = comp["text"].replace("Competitor found that",
+                                                f"Competitor found: {', '.join(found[c['id']])}, a page that", 1)
     return brief
 
 

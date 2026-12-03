@@ -527,7 +527,7 @@ def _visible(run: RunFolder, brief: dict) -> list[Problem]:
 def _competition(i: int, c: dict, checks: list[dict] | None, where: str) -> list[Problem]:
     """CB4: the concept's verdict is the saturation file's, and its Competition row says it."""
     cid, field, sat = c["id"], f"concepts[{i}]", c["plugin"]["saturation"]
-    out = []
+    out, row = [], None
     if checks is not None:
         row = next((r for r in checks if r.get("candidate") == c["plugin"]["candidate"]
                     and research_checks.key(str(r.get("query") or "")) == research_checks.key(sat["query"])), None)
@@ -562,7 +562,19 @@ def _competition(i: int, c: dict, checks: list[dict] | None, where: str) -> list
     if not ok:
         out.append(Problem(f"{field}.glance[{k}].text", f"The Competition row of {cid} does not say \"{words}\", its verdict "
                                               f"{sat['verdict']} (CB4).", f"Say \"{words}\" in it."))
+    named = _advertisers(row) if row is not None and sat["verdict"] == "competitor_found" else []
+    if ok and named and not any(_says(text, name) for name in named):
+        out.append(Problem(f"{field}.glance[{k}].text", f"The Competition row of {cid} says \"{COMPETITOR_FOUND}\" but "
+                                                        f"names none of the advertisers its check found "
+                                                        f"({', '.join(named)}) (CB4).",
+                           f"Name them as the saturation file does: \"{COMPETITOR_FOUND}: {', '.join(named)}\"."))
     return out
+
+
+def _advertisers(check: dict) -> list[str]:
+    """The advertisers a saturation check names, each without a trailing note in brackets ("Salon A (2 ads)")."""
+    names = [re.sub(r"\s*\([^)]*\)\s*$", "", a).strip() for a in check.get("advertisers") or [] if isinstance(a, str)]
+    return [n for n in names if n]
 
 
 def _texts(c: dict) -> list[str]:

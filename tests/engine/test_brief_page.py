@@ -129,7 +129,10 @@ def _plain_sources(reference: str) -> str:
         glance_end = reference.index("</dl></div>", reference.index(brief_page.E(row["source"]))) + len("</dl></div>")
         reference = (reference[:glance_end] + f'{tech}<li><b>{brief_page.E(row["label"])}</b> '
                      f'{brief_page.E(row["source_ref"])}</li></ul></details>' + reference[glance_end:])
-    return reference
+    # CB4: the found competitor named in its row (ld.named_competitor)
+    old = "Competitor found that"
+    assert reference.count(old) == 1, old
+    return reference.replace(old, brief_page.E(f"Competitor found: {ld.RIVAL}, a page that"))
 
 
 def _body_and_script(page_html: str) -> tuple[str, str]:
