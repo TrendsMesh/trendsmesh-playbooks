@@ -157,7 +157,8 @@ describe a step's work, read its section in `references/flow.md` (the `ref`): ne
   page and in the run log as "forced by the situation", never as the user's). The engine refuses `--by forced`
   whenever another answer is possible.
 - **`notice` and `free_box` (a Free run):** `tm next` gives a `notice` with the ideas page and the week
-  (the ideas are guesses, and what TrendsMesh would show): say it in plain words with the card. The
+  (the ideas are guesses, and what TrendsMesh would show): say it in plain words with the card. `tm organic
+  proposals check` gives the same `notice` on Free: ideas shown in chat with no page say it too. The
   final report ends with the short box `free_box` describes, "What TrendsMesh would have changed".
 - **Every stop** you report, from `tm` or your own (a TrendsMesh limit, an answer you need: `tm
   stop --run R --reason <id> --what ... --todo ...`, cleared with `tm resume --run R`), says what

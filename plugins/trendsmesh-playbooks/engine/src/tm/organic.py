@@ -439,9 +439,8 @@ def _proposals(args: argparse.Namespace) -> int:
         return cli.refuse_problems(args, rel, problems)
     stepchecks.mark(run, organic_proposals.KEY, path)
     n = len(data["proposals"])
-    message = (f"{rel} holds: {n} proposals, each resolved to saved trend cards with its evidence picks, its "
-               "production type available, its risk and product level named. Build the page from it next.")
-    cli.emit(args, {"status": "done", "file": rel, "proposals": n, "message": message}, message)
+    message, notice = organic_proposals.checked_message(run, rel, n)
+    cli.emit(args, {"status": "done", "file": rel, "proposals": n, "message": message, "notice": notice}, message)
     return 0
 
 

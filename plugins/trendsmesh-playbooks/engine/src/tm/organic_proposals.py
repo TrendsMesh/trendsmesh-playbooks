@@ -62,9 +62,9 @@ from pathlib import Path
 
 import yaml
 
-from tm import atlas, atlas_prompt, brand, brief_config, checkins, config, envtiers, flow, i18n, json_schema, \
-    library, manifest, organic, organic_config, organic_guesses, organic_research, paths, playbooks, runfolder, state, \
-    stepchecks, trend_spool, trends
+from tm import atlas, atlas_prompt, brand, brief_config, checkins, config, envtiers, evidence, flow, i18n, \
+    json_schema, library, manifest, organic, organic_config, organic_guesses, organic_research, paths, playbooks, \
+    runfolder, state, stepchecks, trend_spool, trends
 from tm.config import Problem
 from tm.playbooks import ORGANIC_VIDEO
 from tm.runfolder import RunFolder
@@ -851,6 +851,20 @@ def idea_count(cfg: dict) -> tuple[int, int]:
         return least, most
     default = organic_config.DEFAULTS["proposals"]["count"]
     return default, default
+
+
+def checked_message(run: RunFolder, rel: str, n: int) -> tuple[str, str | None]:
+    """What `tm organic proposals check` says of a checked file, and the Free notice it carries. On Free the ideas
+    rest on guesses, and the notice (what TrendsMesh would show) goes with them wherever they are shown next: the
+    page's check-in gives it too, but ideas shown in chat with no page never reach that check-in."""
+    if not organic_guesses.is_free(run):
+        return (f"{rel} holds: {n} proposals, each resolved to saved trend cards with its evidence picks, its "
+                "production type available, its risk and product level named. Build the page from it next."), None
+    notice = evidence.NOTICES[ORGANIC_VIDEO].text
+    return (f"{rel} holds: {n} proposals on Free, each resolved to the run's checked guesses, its production type "
+            "available, its risk and product level named. Build the page from it next. Wherever these ideas are "
+            f"shown (the page's check-in, or in chat when there is no page), say in plain words that they are "
+            f"guesses, and this: {notice}"), notice
 
 
 def check(run: RunFolder, data: object, cfg: dict) -> list[Problem]:

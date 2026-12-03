@@ -292,7 +292,8 @@ TrendsMesh; every later step (D1 on) is the same as on Paid.
    a lifecycle stage (also one said without a number, as "still early") or a count (creators, views, a
    percentage) in a proposal's `title`, `why` or `beats`: a number lives only in its guess's `quote`. The
    week check does the same for each idea's `title`, `format` and `why`. The same words about anything
-   but a trend are fine ("early morning routine").
+   but a trend are fine ("early morning routine"). A passing check gives the `notice` (what TrendsMesh
+   would show): ideas the user asked to see in chat, with no page, say it with them.
 5. **C2, the ideas page** shows at the top that the ideas are guesses, each trend with a Guess label
    and where it was seen, and one "With TrendsMesh" box per idea: what TrendsMesh would show instead
    (creators, how early, two real videos to copy). Say the `notice` from `tm next` with the card. The

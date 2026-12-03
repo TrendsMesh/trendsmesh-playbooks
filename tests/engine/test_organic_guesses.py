@@ -160,6 +160,20 @@ def test_the_source_line_names_where_never_a_stage():
         "My own knowledge, no source"
 
 
+def test_checked_ideas_on_free_carry_what_trendsmesh_would_add(run, tmp_path):
+    """Ideas shown in chat with no page (the user said "skip the page") never reach the proposals check-in, the
+    only `tm next` with the notice; the proposals check gives it to whatever shows the ideas next."""
+    notice = evidence.NOTICES[organic_guesses.ORGANIC_VIDEO].text
+    message, got = organic_proposals.checked_message(run, "03_wip/proposals_v01.json", 6)
+    assert got == notice and notice in message
+    assert "evidence picks" not in message and "guess" in message
+    ws = tmp_path / "paid"
+    ws.mkdir()
+    paid = RunFolder.create(ws, "chan", TODAY, playbook="organic-video")
+    message, got = organic_proposals.checked_message(paid, "03_wip/proposals_v01.json", 6)
+    assert got is None and "evidence picks" in message
+
+
 def test_the_ideas_page_shows_the_guess_and_what_trendsmesh_would_add():
     from tm.run_page import organic_plan
     from tm.run_page.words import tx
