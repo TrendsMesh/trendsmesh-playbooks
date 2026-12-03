@@ -126,7 +126,8 @@ English; every file written and checked with the engine's own `tm ad` commands, 
                  the video, the presenter take 1.50 USD); at "Confirm the production plan and its cost"
   ca_at_s5_presenter  as ca_at_s5_plan, with today's Replicate prices of CA5's four talking-person models saved
                  (`02_research/models/prices_<day>_v01.json`, as `tm tool replicate_price` writes it) and named as
-                 the plan's `presenter.price_file` (issue #100: the talking person chosen on the plan's page)
+                 the plan's `presenter.price_file` (issue #100: the talking person chosen on the plan's page); the
+                 presenter take priced from that read (1.58 USD), the same rate as the plan's price file
   ca_at_s10b_hands_off  Hands-off (5 USD at intake); everything through the accepted copy, the delivered files and
                  the checked upload proposal (20 USD a day, OPT_IN); the go-ahead given; run at S10b. The take
                  (G4) and the edit (S7) are fixture files with their QA as `tm tool take_qa` writes it (a clean
@@ -1938,12 +1939,16 @@ def _ca_files(ws: Path, run: Path, upto: str, presenter_prices: bool = False) ->
     today = _date.today().isoformat()
     price = {"checked": today, "price_file": "02_research/prices_v01.json"}
     presenter = {"situation": "exact_wording"}
+    omni_rate, take_cost, take_price = "0.10", 1.5, price
     if presenter_prices:
         presenter["price_file"] = _ca_presenter_prices(run, today)
+        # one rate a day: the take is priced from the same read as the plan's rows (0.105 USD a second, 15 s)
+        omni_rate, take_cost = "0.105", 1.58
+        take_price = {"checked": today, "price_file": presenter["price_file"]}
     _ca_write(run, "03_wip/assets_v01.json", {"earlier_runs_checked": True, "assets": [
         {"file": "00_raw/logo.svg", "kind": "logo", "usable": True, "replaces": None},
         {"file": "02_research/brand/brand-sans-700.ttf", "kind": "font", "usable": True, "replaces": None}]})
-    _ca_write(run, "02_research/prices_v01.json", {"gpt-image-2": "0.04 USD an image", "gemini-omni": "0.10 USD a second",
+    _ca_write(run, "02_research/prices_v01.json", {"gpt-image-2": "0.04 USD an image", "gemini-omni": f"{omni_rate} USD a second",
                                                     "checked": today})
     checks = [
         ("concepts", {"model_ads": [{"id": "m1", "source": "guess", "why": "the to-camera complaint opener"},
@@ -1969,7 +1974,7 @@ def _ca_files(ws: Path, run: Path, upto: str, presenter_prices: bool = False) ->
             {"item": "casting", "type": "presenter", "stage": "pre_video", "model": "gpt-image-2",
              "alternative": "flux-1.1-pro", "cost": 0.12, "budget": "ai_usd", **price},
             {"item": "presenter_take", "type": "presenter", "stage": "video", "model": "gemini-omni",
-             "alternative": "seedance-2.0", "cost": 1.5, "budget": "ai_usd", **price}]}),
+             "alternative": "seedance-2.0", "cost": take_cost, "budget": "ai_usd", **take_price}]}),
     ]
     names = {"concepts": "concepts", "claims": "claims", "board": "board", "plan": "production_plan"}
     tm(ws, "mode", "free")   # the user chose Free (issue #106): the engine refuses a guess run without it
