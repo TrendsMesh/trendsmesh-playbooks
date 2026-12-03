@@ -104,7 +104,9 @@ cannot wake you, so the user's click is how they tell you they are done, and it 
 (or "ready"). The words come with `tm page await`, `tm brief await` and `tm page build` as
 `reply_button`, in the run's working language when its table has them. Where the app has no reply
 buttons (the terminal), ask the user to write "done" in the chat, as before. The page itself is
-the same either way. After the click, read the decisions as the page's own steps say.
+the same either way. After the click, read the decisions as the page's own steps say. A local copy
+(`tm page build --local`, no publishing tool) saves no choices: its `reply_button` is null, and the
+user answers in chat, so never offer "Saved, read my choices" for it.
 
 ### With the older artifacts tools (`publish_files`)
 

@@ -249,9 +249,10 @@ describe a step's work, read its section in `references/flow.md` (the `ref`): ne
   their collections are `intake` and `models`, read with `tm organic decisions --page
   intake|models` into the same files an answer in chat makes (`flow.md#a0`, `#e1`). The style,
   voice and music (D2) are on the run page (above). Nothing on them spends money.
-- **After you show a page with decisions and wait, end your turn with the reply button "Saved,
-  read my choices"** where the app has reply buttons (`references/pages.md`, "The reply button");
-  a click counts as "done". In the terminal the user writes it.
+- **After you show a published page with decisions and wait, end your turn with the reply button
+  "Saved, read my choices"** where the app has reply buttons (`references/pages.md`, "The reply
+  button"); a click counts as "done". In the terminal the user writes it. A local copy (`--local`)
+  saves nothing: the user answers in chat, with no reply button and no "Saved, read my choices".
 - **Deciding on the run page:** `tm page await --page run_page` before the card. When the
   user says they are done ("ready", "gotowe", or the reply button): one unfiltered `ArtifactData` list (the page's
   `url`, collection `decisions`, `query.limit` 1000, no cursor; the older tools: `db_list` on the
