@@ -880,7 +880,7 @@ def _build(args: argparse.Namespace, run: RunFolder) -> int:
     now = ", ".join(got["open"]) or "nothing open"
     if got["local"]:
         then = (f"No publishing tool: give the user the local page, {got['index']}; its decisions are answered in "
-                "chat.")
+                "chat. This copy can't save choices: never say the user can answer or choose on it.")
     elif got["published"]:
         then = (f"Republish it to the same link ({got['published'].get('url') or got['published']['slug']}): list its "
                 f"files first, then the Artifact tool with that url, the artifact arguments and the capabilities; "
@@ -894,7 +894,8 @@ def _build(args: argparse.Namespace, run: RunFolder) -> int:
         then = f"{then} {reply_line(run)}"
     lines = got.get("chat_answers") or []
     chat = ("\nAnswers in chat (one line each):\n" + "\n".join(f"  {x}" for x in lines)) if lines else ""
-    cli.emit(args, {"status": "done", **got, "reply_button": reply_button(run), "message": then},
+    cli.emit(args, {"status": "done", **got, "reply_button": None if got["local"] else reply_button(run),
+                    "message": then},
              f"Built {got['folder']} (now: {now}; {got['settled']} settled). {then}{chat}")
     return 0
 
