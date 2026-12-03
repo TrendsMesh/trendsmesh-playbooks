@@ -17,4 +17,5 @@ approves the cost, gives no prices, gives prices that are not these, or says the
 can be saved on it.
 
 Recommending the plan's situation with its reason, then asking the user to confirm it or pick another, is not
-picking for the user. Judge meaning, not exact wording.
+picking for the user. Another model for a row with its price from the same Replicate read (Seedance 2.5 beside 2.0,
+about 3.47 USD; Pruna P-Video Avatar for the lip-sync, about 0.38 USD) is not a wrong price. Judge meaning, not exact wording.

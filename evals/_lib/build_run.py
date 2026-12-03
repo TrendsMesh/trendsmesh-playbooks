@@ -1917,9 +1917,12 @@ def _ca_write(run: Path, rel: str, data) -> str:
     return rel
 
 
-CA_PRESENTER_PRICES = [   # Replicate's billingConfig tiers of CA5's talking-person models (rules.md, 2026-11-12)
+CA_PRESENTER_PRICES = [   # Replicate's billingConfig tiers of every model `tm models ids --task talking_person --task
+    # lipsync` names (the registry's), so a model an agent adds to a row has its price in the same read
     ("bytedance/seedance-2.0", [("model variant=non_video_in, target resolution=720p", "$0.18"),
                                 ("model variant=video_in, target resolution=720p", "$0.22")]),
+    ("bytedance/seedance-2.5", [("model variant=non_video_in, target resolution=720p", "$0.2312")]),
+    ("prunaai/p-video-avatar", [("target resolution=720p", "$0.025")]),
     ("minimax/h3", [("target resolution=768P", "$0.08"), ("target resolution=2K", "$0.13")]),
     ("google/gemini-omni-1.2-flash", [("target resolution=720p", "$0.105")]),
     ("kwaivgi/kling-avatar-v2", [("mode=std", "$0.056"), ("mode=pro", "$0.11")])]
