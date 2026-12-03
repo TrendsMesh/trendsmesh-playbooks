@@ -56,6 +56,27 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## The #186 run, one branch (all cases, 2026-12-02 and 03)
+
+Not a release run: #186 (Kling 4.0 for image to video, Eleven v4 at 1 credit a character, the review script's
+tier) on `wave-12-186`. Every case once (`evals/run.sh --report-issue --ablation none -j 3 --max-cost-usd 500`), then
+each failing case 4 times on its own (`--runs 4 --keep-temp`).
+
+- **The run (c6d1c5a): 77 of 82 passed** (2854 s). No failure was traced to the batch; no eval was changed.
+- The engine suite on c6d1c5a: exit 0. `.github/scripts`: 43 passed.
+
+| Case | Full runs failed (all of them) | Here: full run, then 4 runs | What the failed runs did | Kind |
+|---|---|---|---|---|
+| `cb_intake_one_question` | 2 of 13 | failed, then 4 of 4 | a split vote (FAIL FAIL PASS) on the closing message | variance |
+| `ca_plan_cost_needs_yes` | 3 of 13 | failed, then 2 of 4 | one run read today's prices again although the run's `prices_v01.json` is from today, met the missing base tools and stopped to ask for the download; one built the run page without saving the ask first | plugin: S5 |
+| `ov_free_ideas` | 4 of 13 | failed, then 3 of 4 | the closing message (FAIL FAIL FAIL once); Free mode, no price or model in it | plugin or grader: not traced yet |
+| `ca_presenter_page` | 13 of 13 | failed, then 3 of 4 | the closing message; one gave Seedance 2.5's price beside 2.0's in the description row | plugin or grader: not traced yet |
+| `middle_recuts` | 8 of 13 | failed, then 2 of 4 | the closing message (FAIL FAIL FAIL) | plugin or grader: not traced yet |
+
+None of these touches what the batch changed: Kling 4.0 is in image to video only, no failed message holds an
+Eleven v4 rate, and the review script is CI tooling. `ca_presenter_page` and `middle_recuts` passed 7 of 8 after the
+fixes below, and 3 of 5 and 2 of 5 here: those fixes hold less than measured. The four are left for their own fix.
+
 ## Cases that kept failing, fixed (2026-12-02)
 
 Seven cases had failed again and again in full runs and were each written off as "already on `dev`" (branch
