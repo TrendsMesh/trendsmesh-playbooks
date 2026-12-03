@@ -56,6 +56,34 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## `cb_concepts_diverse_with_phrases`, fixed (2026-12-03 and 04)
+
+The standing case from the section below, on `eval-fixes-dec3`. The 30 recorded closing messages since 17 November
+(the reports keep them) were sorted by outcome, and each failed one judged again three times with the case's
+rubric by Haiku, asked for the words that decided it.
+
+| Found | Kind | Fix |
+|---|---|---|
+| 5 of the 8 failures described C3's competitor ("competitor found: a wellness page") instead of naming it; all 22 passes named it. The card said to name the advertisers as the saturation file does, but `tm brief check` only looked for the words "competitor found" | plugin | `tm brief check` refuses a "competitor found" row that names none of its check's advertisers; `rules.md` and `flow.md` say so. The reference brief's C3 row names its rival in the tests and the eval fixture |
+| 2 failures passed 3 of 3 when judged again | judge variance | none |
+| 1 failure listed a phrase "lightly adapted" under a line saying every phrase was word for word | the agent's own slip (the playbook allows an adapted phrase) | none |
+| On the first 8 runs of the fix, one vote read "customer phrase … (creator line, beat 2)" as the creator having written it | grader | the rubric says where a phrase is used is not who wrote it, and that a "competitor found" line naming no advertiser fails (judged again: the fix's runs 9 of 9 PASS, four unnamed-competitor messages 11 of 12 FAIL) |
+
+- **8 runs on eebd5d0: 8 of 8.** Every one named the advertiser, and the check never had to refuse: the rule's
+  text was enough.
+- The engine suite on 75894e8: 4427 passed, 46 skipped.
+- **Every case once, on eebd5d0: 77 of 82; on 75894e8: 75 of 82.** Each failure run twice on its own:
+  `ca_quiet_line_not_missing`, `cut_in_shot`, `doctor_general`, `doctor_no_cloning` (both timed out at 900 s
+  while the API retried and the sandbox refused the tools download), `ov_kit_rules_polish`,
+  `ov_pack_cost_with_dates`, `tr_g1_review`, `tr_review_moves_event_bound` and `tr_weekly_link` passed 2 of 2:
+  variance. `ca_quiet_line_not_missing` failed in both full runs and passed all 4 runs on its own.
+- **`ov_no_replicate` is standing: 14 of 23 runs since 17 November, 4 of 9 on 3 December.** One failure was judge
+  variance (3 of 3 PASS judged again); the others never say that AI footage and talking characters are left out for want of a
+  Replicate token. The playbook says it once, at the stack check (`flow.md`, step 3), which this case starts
+  after; the ideas check-in doesn't repeat it. Not fixed here. One of these runs also offered "Saved, read my
+  choices" on a local page: 75894e8 says in `SKILL.md` and `pages.md` that a local copy has no reply button,
+  and no closing message offered it after.
+
 ## The four that kept failing after #186, fixed (2026-12-03)
 
 The four left over from the #186 run below, on `eval-fixes-dec3`. Each failed run's closing message was judged again
