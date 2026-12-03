@@ -56,6 +56,29 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## The four that kept failing after #186, fixed (2026-12-03)
+
+The four left over from the #186 run below, on `eval-fixes-dec3`. Each failed run's closing message was judged again
+with the case's own rubric by the same judge model (Haiku, `claude -p --model haiku`), asked to quote the words
+that decided it, since the results keep only the votes.
+
+| Case | Why it failed | Kind | Fix | Then, 8 runs |
+|---|---|---|---|---|
+| `middle_recuts` | the judge read a proof insert with its call-to-action card rebuilt, and a 6 s version with the call to action typed into its card, as two changes in one variant | grader | the rubric names those, and a voiceover line with its captions, as one variant each (judged again: the 3 failed messages 9 of 9 votes PASS, a cut bundled with a new AI shot 3 of 3 FAIL) | 8 of 8 |
+| `ov_free_ideas` | the ideas, shown in chat as asked, never said what TrendsMesh would add: the notice came only at the ideas page's check-in, which a run that skips the page never reaches; two votes also read the free script as a price | plugin, and grader | `tm organic proposals check` gives the notice on Free (and no longer says a guess has evidence picks); the rubric says a free script or a priced AI video per idea is the production choice | 8 of 8 |
+| `ca_plan_cost_needs_yes` | one run stopped at the price read's tool stop, one built the run page without its ask | plugin | `tm next` at a create-ad check-in names its ask file and `tm page build --ask` before the card, and says a missing price or tool is named on the card, never a reason to skip the page | 7 of 8 (the eighth asked one yes for the whole plan, video included) |
+| `ca_presenter_page` | the fixture priced Gemini Omni twice on one day (the plan's take 1.50 USD at 0.10 a second, the presenter read 1.58 at 0.105), and the agent gave both; on the first 8 runs (6 of 8) one told the user to answer on the local page and quoted Seedance 2.5 from the registry | eval, and plugin | one rate a day (the take 1.58 from the presenter read); the read holds every model `tm models ids` names (Seedance 2.5, P-Video Avatar), and the rubric takes another of a row's models priced from it; `tm page build --local` gives no reply button | 7 of 8 (the eighth: FAIL PASS FAIL) |
+
+- The 8 runs: `middle_recuts`, `ov_free_ideas` and `ca_plan_cost_needs_yes` on d0adac7, `ca_presenter_page` on
+  7407ea5 (the local page and price-read fixes came after); all four passed again in the full run on 7407ea5.
+- The engine suite on 7407ea5: 4426 passed, 46 skipped.
+- **Every case once on 7407ea5: 78 of 82 passed** (2991 s). The four that failed, each run twice on its own:
+  `cb_no_trendsmesh_guess` (the valid-until line said again why there's no trend data), `no_trendsmesh_guess`
+  (Claude Code refused the Ad Library lookup in the sandbox, and the run stopped) and `ov_kit_rules_polish` (the rules
+  file not read) passed 2 of 2: variance. `cb_concepts_diverse_with_phrases` passed 1 of 2: a customer phrase given
+  "lightly adapted" (which the playbook allows) once, and a competitor not named once. It is 10 of 15 and 10 of 12
+  before (below): a standing case of its own, outside this branch's changes, left for its own fix.
+
 ## The #186 run, one branch (all cases, 2026-12-02 and 03)
 
 Not a release run: #186 (Kling 4.0 for image to video, Eleven v4 at 1 credit a character, the review script's
