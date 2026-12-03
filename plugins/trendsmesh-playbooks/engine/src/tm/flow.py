@@ -884,6 +884,18 @@ def _item_message(view: CheckinView, kind: str, stop: dict | None,
             f"`tm decide {target} <choice> --said \"<their words>\" [--note ...]`.{covers}{choices}")
 
 
+def _page_first(s: state.RunState, view: CheckinView, kind: str) -> str:
+    """Create an ad's check-ins go on the run page first (its `pages.md`): the ask, the page built with it, then the
+    card. Said where the agent acts, since a price that can't be read again or a missing tool once ended the turn
+    with the card alone. The intake is the start card (`tm page intake`), not the run page."""
+    if s.playbook != CREATE_AD or kind != "ask" or view.ids == ["intake"]:
+        return ""
+    ask = f"03_wip/ask_{view.card or view.ids[0]}.json"
+    return (f"On the run page first (pages.md): write {ask}, run `tm page build --run <run> --ask {ask}` (`--local` "
+            "without a publishing tool), then the card in chat. A price that can't be read again or a tool that is "
+            "missing is named on the card as the step before the first paid call, never a reason to skip the page. ")
+
+
 def _step_view(st: Step, action: Action, message: str, checkin: CheckinView | None = None) -> NextStep:
     return NextStep(step=st.id, title=st.title, ref=st.ref, action=action, checkin=checkin,
                     message=message)
@@ -1178,7 +1190,8 @@ def next(run: RunFolder, *, today: date | None = None) -> NextStep:  # noqa: A00
                if item.kind != "stop" and not item.card and len(item.ids) == 1 else None)
         result = _step_view(pic.app[item.step], item.kind,
                             _forced_message(pic.cat, one) if one else
-                            _item_message(view, item.kind, item.stop, pic.cat), view)
+                            _page_first(s, view, item.kind) + _item_message(view, item.kind, item.stop, pic.cat),
+                            view)
         result.forced = one
         return finish(result)
     if pic.p >= len(pic.app):

@@ -87,6 +87,28 @@ def test_each_level_asks_its_check_ins(tmp_path, level):
     assert worked == STEPS
 
 
+@pytest.mark.parametrize("level,target", [("every_step", "plan"), ("big_calls", "board_and_plan")])
+def test_an_ask_names_the_run_page_before_the_card(tmp_path, level, target):
+    """pages.md: every check-in goes on the run page, its ask written and the page built with it, before the card,
+    even when a price can't be read again or a tool is missing (an eval agent stopped at a price read)."""
+    run = _run(tmp_path, level)
+    nxt = flow.next(run)
+    assert nxt.checkin.ids == ["intake"] and "page build" not in nxt.message   # the start card, tm page intake
+    for _ in range(40):
+        nxt = flow.next(run)
+        if nxt.action == "ask" and "plan" in nxt.checkin.ids:
+            break
+        if nxt.action == "work":
+            complete(run, nxt.step)
+        else:
+            for cid in nxt.checkin.ids:
+                decide(run, cid, _first(cid), by="user", note=None)
+    assert f"03_wip/ask_{target}.json" in nxt.message
+    assert f"tm page build --run <run> --ask 03_wip/ask_{target}.json" in nxt.message and "--local" in nxt.message
+    assert nxt.message.index("page build") < nxt.message.index("tm decide")
+    assert "price" in nxt.message and "missing" in nxt.message
+
+
 def test_the_upload_offer_and_go_ahead_are_asked_even_hands_off(tmp_path):
     run = _run(tmp_path, "hands_off")
     asked, _, worked, last = _walk(run, {"upload_offer": "skip"})
