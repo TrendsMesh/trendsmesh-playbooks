@@ -69,6 +69,14 @@ Standing since 17 November (14 of 23). The failed closing messages of 3 December
 
 - **8 runs on ee6c37c: 8 of 8.**
 - The engine suite on the fix: 4428 passed, 46 skipped.
+- **Every case once, on 6617c58: 76 of 82.** Each failure run twice on its own: `ov_intake_two_languages` and the
+  four `ri_*` cases passed 2 of 2. In the full run the `ri_*` runs found the fake inbox refused (403, "blocked
+  the connection") and offered the email fallback, so the sandbox's network, not the plugin.
+- **`tr_picks_card_relative_numbers` is standing: 14 of 28 since 17 November, then 9 passes in a row (24 November
+  to 3 December, both full runs on this branch among them), now 4 of 7 on 6617c58.** Nothing it reads changed
+  since those passes (ee6c37c is organic video only). Two failures gave a lower pick's multiple without its band
+  ("0.7× typical"); one stopped at the category-map check-in. The engine computes the band and the multiple, but
+  the agent writes the picks card itself. Not fixed here.
 
 ## `cb_concepts_diverse_with_phrases`, fixed (2026-12-03 and 04)
 
