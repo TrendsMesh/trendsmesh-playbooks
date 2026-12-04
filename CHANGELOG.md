@@ -104,6 +104,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **Organic video: the ideas say what your setup leaves out, and why.** When a run is carried on later, without a
   Replicate token, the video ideas now say that AI footage and talking characters need one, and what can be made
   instead (animations, pictures with motion graphics, a script to film). Before, only the setup step said it.
+- **Trend research: every pick in the picks check-in says where it ranks.** Claude sometimes gave a lower pick as
+  "0.7× typical" without its place among the category's trends ("lower half"). The report build now gives each
+  pick's numbers ready to say: its place, how it grows against a typical trend, then the creator counts.
 
 ## 0.14.1
 

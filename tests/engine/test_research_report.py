@@ -178,6 +178,29 @@ def test_second_build_writes_report_v02(beauty_run, tmp_path, capsys):
 
 
 @pytest.mark.private_data
+def test_the_build_gives_each_picks_numbers_for_the_picks_checkin(beauty_run, tmp_path, capsys):
+    """The picks check-in (G2) comes right after the build. Its card was written from the growth file's fields, and a
+    lower pick lost its band ("0.7× typical"): the build hands over each pick's line in the page's own words, band
+    first, the multiple of a typical trend, then the raw counts as creators in TrendsMesh evidence."""
+    run = _copy(beauty_run, tmp_path)
+    args = ["research", "report", "--run", str(run.path), "--picks", "03_wip/picks_v04.json",
+            "--prev-snapshot", str(RECONSTRUCTED), "--backtest", *map(str, BACKTESTS), "--json"]
+    assert main(args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    card = payload["picks_card"]
+    picks = json.loads((run.path / "03_wip" / "picks_v04.json").read_text(encoding="utf-8"))
+    assert [c["stage"] for c in card] == ["act now"] * len(picks["act_now"]) + ["still rising"] * len(picks["still_rising"])
+    band = re.compile(r"^(Top 10%|Top 25%|Top half|Lower half) of (beauty topics|TrendsMesh's \d+ rising hooks), "
+                      r"[\d.]+× the new creators of a typical beauty trend; \d+ new creators? in TrendsMesh evidence "
+                      r"in the last 14 days, \d+ in all$")
+    for c in card:
+        assert band.match(c["numbers"]), c["numbers"]
+        assert f"{c['name']}: {c['numbers']}" in payload["message"]
+    assert any(c["numbers"].startswith("Lower half") for c in card)
+    assert "band first" in payload["message"] and "never the multiple without its band" in payload["message"]
+
+
+@pytest.mark.private_data
 def test_schema_problems_are_said():
     good = _read(REPORT_V05 / "report.json")
     assert research_report.schema_problems(good) == []

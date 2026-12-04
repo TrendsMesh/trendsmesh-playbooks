@@ -79,7 +79,8 @@ version, the map rebuilt). On the user's go-ahead, record `tm decide G1 accept -
 **G2 · Accept the picks** (after E1, with the report on the page; issue #168). Per pick, in order: its stage (act now / still rising); its
 band and the velocity index ("top 10% of <category> topics", "2.3× the new creators of a typical
 <category> trend") first, then the raw counts ("7 new creators in TrendsMesh evidence in 14
-days"); why now; the risk; the paid verdict ("none found in Ad Library titles", "a few advertisers:
+days"), as `tm research report` gives them for each pick (`picks_card`, and its message): every pick
+with its band, a lower one's "lower half" too, never the multiple alone; why now; the risk; the paid verdict ("none found in Ad Library titles", "a few advertisers:
 …", "crowded in paid", "Not checkable without Foreplay", or "not checked"). Then every move with
 its reason ("Moved by review"), and the lens lines when there is a focus. The card says what the
 evidence shows plainly and words the rest as advice or a guess (`flow.md#d3`, R3): "try …", "may
