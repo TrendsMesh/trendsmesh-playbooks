@@ -56,6 +56,20 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## `ov_no_replicate`, fixed (2026-12-04)
+
+Standing since 17 November (14 of 23). The failed closing messages of 3 December, each judged again three times:
+
+| Found | Kind | Fix |
+|---|---|---|
+| The ideas were written as "ready AI videos without a Replicate token", never saying that AI footage and talking characters are left out, or why. Only A0's stack check says it, and a run carried on later starts after A0 | plugin | `tm organic proposals check` names the types the stack hides, in plain words, what each needs and what this setup makes instead, to be said wherever the ideas are shown; `flow.md` C1 says to write the ideas from the types left without asking for the key again |
+| One run stopped before C1 to ask whether to add the keys first | plugin (the same gap: nothing at C1 said the run goes on) | the `flow.md` C1 line above |
+| One failure passed 3 of 3 when judged again | judge variance | none |
+| On the first 8 runs of the fix (7 of 8), the failure gave the reason, but the judge read "a ready AI video (already set)" on animations as proposing AI footage | grader | the rubric says an animation or a picture quiz offered as a ready AI video is not AI footage (judged again: that message 3 of 3 PASS, the same message proposing AI footage 3 of 3 FAIL, the old message without the reason 3 of 3 FAIL, the other 7 still PASS) |
+
+- **8 runs on ee6c37c: 8 of 8.**
+- The engine suite on the fix: 4428 passed, 46 skipped.
+
 ## `cb_concepts_diverse_with_phrases`, fixed (2026-12-03 and 04)
 
 The standing case from the section below, on `eval-fixes-dec3`. The 30 recorded closing messages since 17 November
@@ -80,7 +94,7 @@ rubric by Haiku, asked for the words that decided it.
 - **`ov_no_replicate` is standing: 14 of 23 runs since 17 November, 4 of 9 on 3 December.** One failure was judge
   variance (3 of 3 PASS judged again); the others never say that AI footage and talking characters are left out for want of a
   Replicate token. The playbook says it once, at the stack check (`flow.md`, step 3), which this case starts
-  after; the ideas check-in doesn't repeat it. Not fixed here. One of these runs also offered "Saved, read my
+  after; the ideas check-in doesn't repeat it. Fixed in ee6c37c (the next section). One of these runs also offered "Saved, read my
   choices" on a local page: 75894e8 says in `SKILL.md` and `pages.md` that a local copy has no reply button,
   and no closing message offered it after.
 
