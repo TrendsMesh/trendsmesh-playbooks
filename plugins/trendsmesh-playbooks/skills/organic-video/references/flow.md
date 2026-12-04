@@ -292,7 +292,8 @@ TrendsMesh; every later step (D1 on) is the same as on Paid.
    a lifecycle stage (also one said without a number, as "still early") or a count (creators, views, a
    percentage) in a proposal's `title`, `why` or `beats`: a number lives only in its guess's `quote`. The
    week check does the same for each idea's `title`, `format` and `why`. The same words about anything
-   but a trend are fine ("early morning routine").
+   but a trend are fine ("early morning routine"). A passing check gives the `notice` (what TrendsMesh
+   would show): ideas the user asked to see in chat, with no page, say it with them.
 5. **C2, the ideas page** shows at the top that the ideas are guesses, each trend with a Guess label
    and where it was seen, and one "With TrendsMesh" box per idea: what TrendsMesh would show instead
    (creators, how early, two real videos to copy). Say the `notice` from `tm next` with the card. The
@@ -473,7 +474,11 @@ Read `rules.md` (OV2 to OV5, OV14) and `lessons.md` (lessons 3 to 5, 20, 21) fir
    animation's styles, the production types the stack hides (for an AI video only), the product
    level against the channel's store, used trends (one per batch with a new angle, still rising), the seed,
    and that the file
-   never says "no trend found". Exit 2 lists the problems: fix them in the next `_vNN`.
+   never says "no trend found". Exit 2 lists the problems: fix them in the next `_vNN`. Its message
+   names what the stack leaves out of AI videos and why (no Replicate token: AI footage and talking
+   characters): say that in one line wherever the ideas are shown, with what this setup makes instead,
+   also when the run was carried on after A0. The ideas are written from the types left, without
+   stopping to ask for the missing key again (A0 said it once).
    **Variety** (issue #138): each idea names a format rising now among its trends (a `format_trend`
    of the shortlist whose momentum is rising), and no two ideas share a format and a production type
    (unless the shortlist has fewer rising formats than ideas). When the channel has its own style

@@ -195,6 +195,8 @@ def test_local_page_says_answer_in_chat_and_has_no_inputs(run, capsys):
     assert main(["page", "build", "--run", str(run.path), "--ask", str(_ask(run)), "--local", "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["local"] is True and "capabilities" not in out and out["index"] in out["message"]
+    # nothing on a local page is saved or read: no reply button, and the message says to answer in chat only
+    assert out["reply_button"] is None and "can't save" in out["message"]
     html = _html(run, out)
     assert "This copy of the page can&#x27;t save choices. Answer in chat." in html
     assert "<input" not in html and "data-ask=" not in html

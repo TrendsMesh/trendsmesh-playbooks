@@ -469,7 +469,12 @@ def _report(args: argparse.Namespace, run: RunFolder, cfg: dict) -> int:
             "files), with the capabilities this returns (the run's one set: the decisions, the start card's and, for the CSV "
             "buttons, downloads), and record it with tm page published"
             + (". No publishing tool (--local): give the local index.html." if args.local else "."))
-    payload = {"status": "done", "folder": rel, "files": listed}
+    category = str(report.get("category") or cfg["category"].get("phrase") or "").strip()
+    card = research_report.picks_card(run, folder, category)
+    text += (" The picks check-in (G2) comes next: say each pick's numbers as these lines do, band first, then the "
+             "multiple of a typical trend, then the raw counts (in the user's language; never the multiple without its "
+             "band, a lower pick's \"lower half\" included):\n" + "\n".join(f"- {c['name']}: {c['numbers']}" for c in card))
+    payload = {"status": "done", "folder": rel, "files": listed, "picks_card": card}
     if not args.local:
         payload["capabilities"] = page.run_capabilities(run)   # the run page's db, the CSV downloads (#133, #153)
     warning = research_report.page_language(run).warning     # issue #3: built in English, not the working language

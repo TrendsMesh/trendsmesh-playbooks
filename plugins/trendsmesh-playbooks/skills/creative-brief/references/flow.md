@@ -393,7 +393,8 @@ team decides per concept on D3's page.
   guess)", and no "Rising" anywhere), with its source naming the trend (its name), and its
   `source_ref` the trend id; Customers (the theme by its title, never its id such as T02, its tier
   and "x of y items"); Account (the number that makes the concept relevant; "directional" when the
-  persona is); Competition ("competitor found: …" or "none found in Ad Library titles").
+  persona is); Competition ("competitor found: <the advertisers its check names>", which `tm brief
+  check` refuses without one of them, or "none found in Ad Library titles").
   Every row has its source (R3): in words in `source` (`TrendsMesh: Rising hook "who said _"`,
   `Your Meta account, <product> campaigns, lifetime`, `Meta Ad Library, query "<query>", US`), and
   the MCP call, the run file or the trend id in `source_ref`, which the page folds into "Technical

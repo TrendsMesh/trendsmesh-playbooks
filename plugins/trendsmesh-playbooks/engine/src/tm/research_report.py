@@ -399,17 +399,7 @@ class _Page:
     # the report view -------------------------------------------------------------------------
 
     def momentum(self, t: dict) -> tuple[str, str]:
-        rel, tr = t.get("relative") or {}, self.tr
-        hooks = "report.band_hooks_read" if self.hooks_not_read else "report.band_all_hooks"
-        if t.get("kind") == "hook_trend" and "rising_of" in rel:      # issue #58: its place in the rising list
-            hooks = "report.band_rising" if rel.get("band") else "report.band_not_rising"
-        pool = hooks if t.get("kind") == "hook_trend" else "report.band_topics"
-        band = first_up(shown(rel.get('band') or '—', BAND_KEY, tr))
-        n = rel.get("rising_of")                                          # a count only in band_rising
-        said = (tr.plural(pool, count(n), band=band, category=self.category, n=n) if pool in tr.counts
-                else tr(pool, band=band, category=self.category, n=n))
-        return (said,
-                tr("report.velocity", index=rel.get('velocity_index', 0), category=self.category))
+        return momentum(t, self.category, self.hooks_not_read, self.tr)
 
     def hooks_section(self) -> str:
         """Issue #58 (item 5 of #8): the shortlisted hooks in two lists, those already used in the category
@@ -764,6 +754,44 @@ def _paid_rows(raw: list, rows: dict[str, dict], market: str, tr: i18n.Translato
                                    "advertisers": c.get("advertisers", []), "estimated": c.get("estimated"),
                                    "example_id": c.get("example_id"), "note": c.get("note", "")}
     return paid
+
+
+def momentum(t: dict, category: str, hooks_not_read: int, tr) -> tuple[str, str]:
+    """A trend's position in the sample, in `tr`'s words: its band in its pool ("Top 10% of beauty topics", a hook
+    by its place in TrendsMesh's rising list) and its velocity index ("2.3× the new creators of a typical beauty
+    trend"). The page's glance and the picks check-in's lines (`picks_card`) both say it so."""
+    rel = t.get("relative") or {}
+    hooks = "report.band_hooks_read" if hooks_not_read else "report.band_all_hooks"
+    if t.get("kind") == "hook_trend" and "rising_of" in rel:      # issue #58: its place in the rising list
+        hooks = "report.band_rising" if rel.get("band") else "report.band_not_rising"
+    pool = hooks if t.get("kind") == "hook_trend" else "report.band_topics"
+    band = first_up(shown(rel.get('band') or '—', BAND_KEY, tr))
+    n = rel.get("rising_of")                                          # a count only in band_rising
+    said = (tr.plural(pool, count(n), band=band, category=category, n=n) if pool in tr.counts
+            else tr(pool, band=band, category=category, n=n))
+    return said, tr("report.velocity", index=rel.get('velocity_index', 0), category=category)
+
+
+def picks_card(run: RunFolder, folder: Path, category: str) -> list[dict]:
+    """Each pick of a built report, in order (act now, then still rising), with its numbers as the picks check-in
+    (G2) says them: the band, the multiple of a typical trend, then the raw counts as creators in TrendsMesh
+    evidence (TR10, R3). The card was written from the growth file's fields, and a lower pick lost its band; these
+    lines are the page's own words, in English (the agent says them in the user's language)."""
+    report = json.loads((folder / "report.json").read_text(encoding="utf-8-sig"))
+    gj = _latest(run, research_growth.STEM, "growth")
+    hooks_not_read = len((gj.get("plugin") or {}).get("hooks_not_read") or [])
+    tr = i18n.translator("en")
+    out = []
+    for bucket in ("act_now", "still_rising"):
+        for x in report.get(bucket) or []:
+            t = x["trend"]
+            band, multiple = momentum(t, category, hooks_not_read, tr)
+            g = t.get("growth") or {}
+            n = g.get("new_recent", 0)
+            out.append({"id": x["id"], "name": t["name"], "stage": LABEL[bucket].lower(),
+                        "numbers": f"{band}, {multiple}; {n} new creator{'' if n == 1 else 's'} in TrendsMesh evidence "
+                                   f"in the last 14 days, {g.get('creators', 0)} in all"})
+    return out
 
 
 def build(run: RunFolder, picks_path: Path, *, paid: Path | None = None, prev_snapshot: Path | None = None,

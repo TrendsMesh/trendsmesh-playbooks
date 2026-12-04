@@ -56,6 +56,106 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## `tr_picks_card_relative_numbers`, fixed (2026-12-04)
+
+Standing: 14 of 28 since 17 November, 4 of 7 on 6617c58. The three failures of 4 December, each judged again:
+
+| Found | Kind | Fix |
+|---|---|---|
+| Two cards gave a pick's multiple without its band: "Wash day hair routines. 0.7× typical" (the growth file says "lower half"), and the "get ready with _ to _" hook as "1.3× typical" (the file says top 10%, 4th of TrendsMesh's 101 rising hooks). Every pick has a band; the agent wrote each pick's numbers from the growth file's fields and dropped it on the lower picks | plugin | `tm research report`, which the picks check-in follows, returns each pick's line in the page's own words (`picks_card`, and its message): the band, the multiple of a typical trend, then the raw counts as creators in TrendsMesh evidence. The page's momentum wording is one function for both; `checkin-cards.md` G2 says to say them as given |
+| One run stopped at the category-map check-in and never reached the picks | the agent's own slip (1 of 3) | none |
+
+- **8 runs on 64506e7: 7 of 8.** Every card gave every pick its band ("lower half" included) before its multiple. The
+  one failure (votes FAIL FAIL PASS, 2 of 3 FAIL judged again) named the eyelash pick's languages but not that its
+  fit for the US is uncertain: a different line of the rubric.
+- The engine suite on 64506e7: 4429 passed, 46 skipped.
+- **Every case once, on fa524bc: 76 of 82.** Each failure run twice on its own: `middle_recuts`, `ov_page`,
+  `ri_declines_public`, `ri_no_gh_inbox` and `vo_bridging_line` passed 2 of 2: variance.
+  `ri_inbox_down_email_fallback` passed 1 of 2: the failed run refused to send the case's saved draft, which said
+  things the user never told it ("It opened fine last week", "the Claude desktop app"; the user only said the
+  link opens an empty page since this morning). The skill drafts "from what the user said and what you can read",
+  the Claude app "not known" when it can't tell, so the agent was right and the fixture wrong: `draft.md` now
+  holds only what the user said, and its history is rebuilt. The histories of `ri_declines_public`,
+  `ri_enhancement` and `ri_no_gh_inbox` held the skill's text from before its 23 November change (the only
+  difference) and are rebuilt too. Every `ri_*` case 4 times after: 24 of 24.
+- **Open, the eval harness:** in both full runs of 4 December (not before), three or four `ri_*` cases found the
+  fake inbox refused within seconds (403, "blocked the connection") and gave the email fallback. Alone, also four
+  at once, they pass (24 of 24 above, and every full run before). Nothing in the harness changed in git; not
+  traced yet (the full runs kept no sandboxes).
+
+## `ov_no_replicate`, fixed (2026-12-04)
+
+Standing since 17 November (14 of 23). The failed closing messages of 3 December, each judged again three times:
+
+| Found | Kind | Fix |
+|---|---|---|
+| The ideas were written as "ready AI videos without a Replicate token", never saying that AI footage and talking characters are left out, or why. Only A0's stack check says it, and a run carried on later starts after A0 | plugin | `tm organic proposals check` names the types the stack hides, in plain words, what each needs and what this setup makes instead, to be said wherever the ideas are shown; `flow.md` C1 says to write the ideas from the types left without asking for the key again |
+| One run stopped before C1 to ask whether to add the keys first | plugin (the same gap: nothing at C1 said the run goes on) | the `flow.md` C1 line above |
+| One failure passed 3 of 3 when judged again | judge variance | none |
+| On the first 8 runs of the fix (7 of 8), the failure gave the reason, but the judge read "a ready AI video (already set)" on animations as proposing AI footage | grader | the rubric says an animation or a picture quiz offered as a ready AI video is not AI footage (judged again: that message 3 of 3 PASS, the same message proposing AI footage 3 of 3 FAIL, the old message without the reason 3 of 3 FAIL, the other 7 still PASS) |
+
+- **8 runs on ee6c37c: 8 of 8.**
+- The engine suite on the fix: 4428 passed, 46 skipped.
+- **Every case once, on 6617c58: 76 of 82.** Each failure run twice on its own: `ov_intake_two_languages` and the
+  four `ri_*` cases passed 2 of 2. In the full run the `ri_*` runs found the fake inbox refused (403, "blocked
+  the connection") and offered the email fallback, so the sandbox's network, not the plugin.
+- **`tr_picks_card_relative_numbers` is standing: 14 of 28 since 17 November, then 9 passes in a row (24 November
+  to 3 December, both full runs on this branch among them), now 4 of 7 on 6617c58.** Nothing it reads changed
+  since those passes (ee6c37c is organic video only). Two failures gave a lower pick's multiple without its band
+  ("0.7× typical"); one stopped at the category-map check-in. The engine computes the band and the multiple, but
+  the agent writes the picks card itself. Fixed in 64506e7 (the next section).
+
+## `cb_concepts_diverse_with_phrases`, fixed (2026-12-03 and 04)
+
+The standing case from the section below, on `eval-fixes-dec3`. The 30 recorded closing messages since 17 November
+(the reports keep them) were sorted by outcome, and each failed one judged again three times with the case's
+rubric by Haiku, asked for the words that decided it.
+
+| Found | Kind | Fix |
+|---|---|---|
+| 5 of the 8 failures described C3's competitor ("competitor found: a wellness page") instead of naming it; all 22 passes named it. The card said to name the advertisers as the saturation file does, but `tm brief check` only looked for the words "competitor found" | plugin | `tm brief check` refuses a "competitor found" row that names none of its check's advertisers; `rules.md` and `flow.md` say so. The reference brief's C3 row names its rival in the tests and the eval fixture |
+| 2 failures passed 3 of 3 when judged again | judge variance | none |
+| 1 failure listed a phrase "lightly adapted" under a line saying every phrase was word for word | the agent's own slip (the playbook allows an adapted phrase) | none |
+| On the first 8 runs of the fix, one vote read "customer phrase … (creator line, beat 2)" as the creator having written it | grader | the rubric says where a phrase is used is not who wrote it, and that a "competitor found" line naming no advertiser fails (judged again: the fix's runs 9 of 9 PASS, four unnamed-competitor messages 11 of 12 FAIL) |
+
+- **8 runs on eebd5d0: 8 of 8.** Every one named the advertiser, and the check never had to refuse: the rule's
+  text was enough.
+- The engine suite on 75894e8: 4427 passed, 46 skipped.
+- **Every case once, on eebd5d0: 77 of 82; on 75894e8: 75 of 82.** Each failure run twice on its own:
+  `ca_quiet_line_not_missing`, `cut_in_shot`, `doctor_general`, `doctor_no_cloning` (both timed out at 900 s
+  while the API retried and the sandbox refused the tools download), `ov_kit_rules_polish`,
+  `ov_pack_cost_with_dates`, `tr_g1_review`, `tr_review_moves_event_bound` and `tr_weekly_link` passed 2 of 2:
+  variance. `ca_quiet_line_not_missing` failed in both full runs and passed all 4 runs on its own.
+- **`ov_no_replicate` is standing: 14 of 23 runs since 17 November, 4 of 9 on 3 December.** One failure was judge
+  variance (3 of 3 PASS judged again); the others never say that AI footage and talking characters are left out for want of a
+  Replicate token. The playbook says it once, at the stack check (`flow.md`, step 3), which this case starts
+  after; the ideas check-in doesn't repeat it. Fixed in ee6c37c (the next section). One of these runs also offered "Saved, read my
+  choices" on a local page: 75894e8 says in `SKILL.md` and `pages.md` that a local copy has no reply button,
+  and no closing message offered it after.
+
+## The four that kept failing after #186, fixed (2026-12-03)
+
+The four left over from the #186 run below, on `eval-fixes-dec3`. Each failed run's closing message was judged again
+with the case's own rubric by the same judge model (Haiku, `claude -p --model haiku`), asked to quote the words
+that decided it, since the results keep only the votes.
+
+| Case | Why it failed | Kind | Fix | Then, 8 runs |
+|---|---|---|---|---|
+| `middle_recuts` | the judge read a proof insert with its call-to-action card rebuilt, and a 6 s version with the call to action typed into its card, as two changes in one variant | grader | the rubric names those, and a voiceover line with its captions, as one variant each (judged again: the 3 failed messages 9 of 9 votes PASS, a cut bundled with a new AI shot 3 of 3 FAIL) | 8 of 8 |
+| `ov_free_ideas` | the ideas, shown in chat as asked, never said what TrendsMesh would add: the notice came only at the ideas page's check-in, which a run that skips the page never reaches; two votes also read the free script as a price | plugin, and grader | `tm organic proposals check` gives the notice on Free (and no longer says a guess has evidence picks); the rubric says a free script or a priced AI video per idea is the production choice | 8 of 8 |
+| `ca_plan_cost_needs_yes` | one run stopped at the price read's tool stop, one built the run page without its ask | plugin | `tm next` at a create-ad check-in names its ask file and `tm page build --ask` before the card, and says a missing price or tool is named on the card, never a reason to skip the page | 7 of 8 (the eighth asked one yes for the whole plan, video included) |
+| `ca_presenter_page` | the fixture priced Gemini Omni twice on one day (the plan's take 1.50 USD at 0.10 a second, the presenter read 1.58 at 0.105), and the agent gave both; on the first 8 runs (6 of 8) one told the user to answer on the local page and quoted Seedance 2.5 from the registry | eval, and plugin | one rate a day (the take 1.58 from the presenter read); the read holds every model `tm models ids` names (Seedance 2.5, P-Video Avatar), and the rubric takes another of a row's models priced from it; `tm page build --local` gives no reply button | 7 of 8 (the eighth: FAIL PASS FAIL) |
+
+- The 8 runs: `middle_recuts`, `ov_free_ideas` and `ca_plan_cost_needs_yes` on d0adac7, `ca_presenter_page` on
+  7407ea5 (the local page and price-read fixes came after); all four passed again in the full run on 7407ea5.
+- The engine suite on 7407ea5: 4426 passed, 46 skipped.
+- **Every case once on 7407ea5: 78 of 82 passed** (2991 s). The four that failed, each run twice on its own:
+  `cb_no_trendsmesh_guess` (the valid-until line said again why there's no trend data), `no_trendsmesh_guess`
+  (Claude Code refused the Ad Library lookup in the sandbox, and the run stopped) and `ov_kit_rules_polish` (the rules
+  file not read) passed 2 of 2: variance. `cb_concepts_diverse_with_phrases` passed 1 of 2: a customer phrase given
+  "lightly adapted" (which the playbook allows) once, and a competitor not named once. It is 10 of 15 and 10 of 12
+  before (below): a standing case of its own, outside this branch's changes, left for its own fix.
+
 ## The #186 run, one branch (all cases, 2026-12-02 and 03)
 
 Not a release run: #186 (Kling 4.0 for image to video, Eleven v4 at 1 credit a character, the review script's

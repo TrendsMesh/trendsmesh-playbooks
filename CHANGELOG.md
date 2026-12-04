@@ -90,6 +90,23 @@ What changed in each version of the TrendsMesh playbooks plugin.
   720p preview when it is under 15 MB, else its cover and a frame per beat. The takes are shown by their contact
   sheets; the voiceover, the music and the upload copy stay on your computer, and the page and Claude give the
   final video's exact path before you accept it.
+- **Organic video on Free: ideas shown in chat say what TrendsMesh would add.** When you ask for the ideas in chat
+  with no page, Claude now says they are guesses and what TrendsMesh would show (which trends repeat across creators,
+  how early each is, real videos to copy). Before, only the ideas page's check-in said it.
+- **Create an ad: every check-in goes on the run page first.** The plan's page and its question are built before the
+  card in chat, also when a price can't be read again or a tool is still missing. Claude names what is missing as
+  the step before the first paid call instead of stopping there.
+- **A local copy of the run page no longer suggests answering on it.** Without a publishing tool the page can't save
+  choices, so you answer in chat; Claude no longer offers a "Saved, read my choices" reply for it.
+- **Creative brief: a competitor found in the Ad Library is named.** A concept's Competition row says which
+  advertiser runs the ads, as the Ad Library check found it, never only "a wellness page". The brief check refuses a
+  row that names none of them.
+- **Organic video: the ideas say what your setup leaves out, and why.** When a run is carried on later, without a
+  Replicate token, the video ideas now say that AI footage and talking characters need one, and what can be made
+  instead (animations, pictures with motion graphics, a script to film). Before, only the setup step said it.
+- **Trend research: every pick in the picks check-in says where it ranks.** Claude sometimes gave a lower pick as
+  "0.7× typical" without its place among the category's trends ("lower half"). The report build now gives each
+  pick's numbers ready to say: its place, how it grows against a typical trend, then the creator counts.
 
 ## 0.14.1
 

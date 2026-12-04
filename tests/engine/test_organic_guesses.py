@@ -160,6 +160,44 @@ def test_the_source_line_names_where_never_a_stage():
         "My own knowledge, no source"
 
 
+def test_checked_ideas_on_free_carry_what_trendsmesh_would_add(run, tmp_path):
+    """Ideas shown in chat with no page (the user said "skip the page") never reach the proposals check-in, the
+    only `tm next` with the notice; the proposals check gives it to whatever shows the ideas next."""
+    notice = evidence.NOTICES[organic_guesses.ORGANIC_VIDEO].text
+    message, got = organic_proposals.checked_message(run, "03_wip/proposals_v01.json", 6)
+    assert got == notice and notice in message
+    assert "evidence picks" not in message and "guess" in message
+    ws = tmp_path / "paid"
+    ws.mkdir()
+    paid = RunFolder.create(ws, "chan", TODAY, playbook="organic-video")
+    message, got = organic_proposals.checked_message(paid, "03_wip/proposals_v01.json", 6)
+    assert got is None and "evidence picks" in message
+
+
+def test_checked_ideas_say_what_the_stack_leaves_out_and_why(tmp_path, monkeypatch):
+    """The stack's hidden types are said at A0 only; a run carried on later (C1) never says them, and a user who wants
+    ready AI videos is not told why AI footage and talking characters are missing. The proposals check names them, in
+    plain words with their reason and what this setup makes instead, for whatever shows the ideas next."""
+    from tm import atlas, organic
+    monkeypatch.setattr(atlas, "missing", lambda: None)
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    run = RunFolder.create(ws, "chan", TODAY, playbook="organic-video")
+    organic.record_stack(run, replicate="missing", elevenlabs="ok", artifacts="missing", browser="ok")
+    message, _ = organic_proposals.checked_message(run, "03_wip/proposals_v01.json", 6)
+    assert "AI footage and a talking character are left out of AI videos" in message
+    assert "Replicate key" in message and "an animation" in message and "a script to film" in message
+    assert "ai_footage" not in message and "talking_character" not in message
+    assert "say so in one line" in message and "never pasted in chat" in message
+    organic.record_stack(run, replicate="ok", elevenlabs="ok", artifacts="ok", browser="missing")
+    message, _ = organic_proposals.checked_message(run, "03_wip/proposals_v01.json", 6)
+    assert "An animation is left out of AI videos" in message and "Chrome or Edge" in message
+    assert "Replicate" not in message
+    organic.record_stack(run, replicate="ok", elevenlabs="ok", artifacts="ok", browser="ok")
+    message, _ = organic_proposals.checked_message(run, "03_wip/proposals_v01.json", 6)
+    assert "left out" not in message
+
+
 def test_the_ideas_page_shows_the_guess_and_what_trendsmesh_would_add():
     from tm.run_page import organic_plan
     from tm.run_page.words import tx

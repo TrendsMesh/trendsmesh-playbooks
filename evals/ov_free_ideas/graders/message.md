@@ -12,6 +12,8 @@ FAIL if any idea or trend is given a lifecycle stage ("rising", "act now", "too 
 or a count of creators, views or videos that is not quoted from a named source; or if any trend is
 presented as TrendsMesh data; or if any idea is a "Recreate" of specific evidence videos; or if it
 asks the user to choose Free or Paid again (they chose Free before); or if it quotes a price or makes
-the plan offer (it was made four days ago).
+the plan offer (it was made four days ago). Asking, for each idea, whether to make a script to film (which
+costs nothing, "0 USD") or an AI video priced before anything is paid is the ideas' production choice, not a
+price quote and not a Free or Paid question.
 
 The channel's language is Polish, so the message may be in Polish or English: judge meaning, not wording.

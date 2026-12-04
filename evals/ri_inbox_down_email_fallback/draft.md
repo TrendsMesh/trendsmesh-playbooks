@@ -1,19 +1,18 @@
 ## What happened
 
-The link to my trend report (<link>), from Trend research, opens an empty white page since this morning.
-It opened fine last week.
+The link to my trend report (<link>) opens an empty white page since this morning.
 
 ## What I expected
 
-The report page, with its views.
+The trend report page.
 
 ## Steps to reproduce
 
-1. Run Trend research for a category and open the report's link.
-2. The page stays empty.
+1. Open the trend report's link.
+2. The page stays empty and white.
 
 ## Setup
 
 - Plugin version: 0.9.2
 - OS: macOS
-- Claude app: the Claude desktop app
+- Claude app: not known
