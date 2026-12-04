@@ -857,14 +857,39 @@ def checked_message(run: RunFolder, rel: str, n: int) -> tuple[str, str | None]:
     """What `tm organic proposals check` says of a checked file, and the Free notice it carries. On Free the ideas
     rest on guesses, and the notice (what TrendsMesh would show) goes with them wherever they are shown next: the
     page's check-in gives it too, but ideas shown in chat with no page never reach that check-in."""
+    left_out = _left_out(organic.stack_of(run))
     if not organic_guesses.is_free(run):
         return (f"{rel} holds: {n} proposals, each resolved to saved trend cards with its evidence picks, its "
-                "production type available, its risk and product level named. Build the page from it next."), None
+                "production type available, its risk and product level named. Build the page from it next."
+                + left_out), None
     notice = evidence.NOTICES[ORGANIC_VIDEO].text
     return (f"{rel} holds: {n} proposals on Free, each resolved to the run's checked guesses, its production type "
             "available, its risk and product level named. Build the page from it next. Wherever these ideas are "
             f"shown (the page's check-in, or in chat when there is no page), say in plain words that they are "
-            f"guesses, and this: {notice}"), notice
+            f"guesses, and this: {notice}" + left_out), notice
+
+
+def _left_out(stack: dict | None) -> str:
+    """What the stack leaves out of AI videos, for the proposals check's message: the types in the user's words, each
+    group with what it needs, and what this setup makes instead. A0 says it once, but a run carried on after A0 never
+    does, and a user who asked for ready AI videos is then not told why AI footage or a talking host is missing.
+    Empty when the stack hides nothing (or is unknown: the check refuses that)."""
+    hidden = organic.hidden_types(stack) if stack is not None else set()
+    if not hidden:
+        return ""
+    groups: dict[str, list[str]] = {}
+    for kind in PRODUCTIONS:
+        if kind in hidden:
+            groups.setdefault(NEEDS[kind][1], []).append(PRODUCTION_WORDS[kind])
+    said = "; ".join(f"{' and '.join(words)} {'are' if len(words) > 1 else 'is'} left out of AI videos: "
+                     f"{'they need' if len(words) > 1 else 'it needs'} {needs}, which this setup does not have"
+                     for needs, words in groups.items())
+    kinds = makeable(stack) + ["a script to film (any type)"]
+    instead = ", ".join(kinds[:-1]) + " or " + kinds[-1] if len(kinds) > 1 else kinds[0]
+    return (f" {said[0].upper()}{said[1:]}. Wherever these ideas are shown (the page's check-in, or in chat when "
+            f"there is no page), say so in one line, in plain words, with what this setup makes instead: {instead}. "
+            "Go on with the ideas" + (": a Replicate key is added in the plugin's settings, never pasted in chat."
+                                      if "ai_footage" in hidden else "."))
 
 
 def check(run: RunFolder, data: object, cfg: dict) -> list[Problem]:

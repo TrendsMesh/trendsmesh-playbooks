@@ -101,6 +101,9 @@ What changed in each version of the TrendsMesh playbooks plugin.
 - **Creative brief: a competitor found in the Ad Library is named.** A concept's Competition row says which
   advertiser runs the ads, as the Ad Library check found it, never only "a wellness page". The brief check refuses a
   row that names none of them.
+- **Organic video: the ideas say what your setup leaves out, and why.** When a run is carried on later, without a
+  Replicate token, the video ideas now say that AI footage and talking characters need one, and what can be made
+  instead (animations, pictures with motion graphics, a script to film). Before, only the setup step said it.
 
 ## 0.14.1
 

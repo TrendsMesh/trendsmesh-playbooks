@@ -474,7 +474,11 @@ Read `rules.md` (OV2 to OV5, OV14) and `lessons.md` (lessons 3 to 5, 20, 21) fir
    animation's styles, the production types the stack hides (for an AI video only), the product
    level against the channel's store, used trends (one per batch with a new angle, still rising), the seed,
    and that the file
-   never says "no trend found". Exit 2 lists the problems: fix them in the next `_vNN`.
+   never says "no trend found". Exit 2 lists the problems: fix them in the next `_vNN`. Its message
+   names what the stack leaves out of AI videos and why (no Replicate token: AI footage and talking
+   characters): say that in one line wherever the ideas are shown, with what this setup makes instead,
+   also when the run was carried on after A0. The ideas are written from the types left, without
+   stopping to ask for the missing key again (A0 said it once).
    **Variety** (issue #138): each idea names a format rising now among its trends (a `format_trend`
    of the shortlist whose momentum is rising), and no two ideas share a format and a production type
    (unless the shortlist has fewer rising formats than ideas). When the channel has its own style
