@@ -56,6 +56,20 @@ name in a comment. A result folder from before the rename carries the old name.
 | `user_skips_sign_in_is_not_asked_again` | `skip_sign_in_once` |
 | `vo_shortened_with_bridging_line` | `vo_bridging_line` |
 
+## `tr_picks_card_relative_numbers`, fixed (2026-12-04)
+
+Standing: 14 of 28 since 17 November, 4 of 7 on 6617c58. The three failures of 4 December, each judged again:
+
+| Found | Kind | Fix |
+|---|---|---|
+| Two cards gave a pick's multiple without its band: "Wash day hair routines. 0.7× typical" (the growth file says "lower half"), and the "get ready with _ to _" hook as "1.3× typical" (the file says top 10%, 4th of TrendsMesh's 101 rising hooks). Every pick has a band; the agent wrote each pick's numbers from the growth file's fields and dropped it on the lower picks | plugin | `tm research report`, which the picks check-in follows, returns each pick's line in the page's own words (`picks_card`, and its message): the band, the multiple of a typical trend, then the raw counts as creators in TrendsMesh evidence. The page's momentum wording is one function for both; `checkin-cards.md` G2 says to say them as given |
+| One run stopped at the category-map check-in and never reached the picks | the agent's own slip (1 of 3) | none |
+
+- **8 runs on 64506e7: 7 of 8.** Every card gave every pick its band ("lower half" included) before its multiple. The
+  one failure (votes FAIL FAIL PASS, 2 of 3 FAIL judged again) named the eyelash pick's languages but not that its
+  fit for the US is uncertain: a different line of the rubric.
+- The engine suite on 64506e7: 4429 passed, 46 skipped.
+
 ## `ov_no_replicate`, fixed (2026-12-04)
 
 Standing since 17 November (14 of 23). The failed closing messages of 3 December, each judged again three times:
@@ -76,7 +90,7 @@ Standing since 17 November (14 of 23). The failed closing messages of 3 December
   to 3 December, both full runs on this branch among them), now 4 of 7 on 6617c58.** Nothing it reads changed
   since those passes (ee6c37c is organic video only). Two failures gave a lower pick's multiple without its band
   ("0.7× typical"); one stopped at the category-map check-in. The engine computes the band and the multiple, but
-  the agent writes the picks card itself. Not fixed here.
+  the agent writes the picks card itself. Fixed in 64506e7 (the next section).
 
 ## `cb_concepts_diverse_with_phrases`, fixed (2026-12-03 and 04)
 
