@@ -69,6 +69,19 @@ Standing: 14 of 28 since 17 November, 4 of 7 on 6617c58. The three failures of 4
   one failure (votes FAIL FAIL PASS, 2 of 3 FAIL judged again) named the eyelash pick's languages but not that its
   fit for the US is uncertain: a different line of the rubric.
 - The engine suite on 64506e7: 4429 passed, 46 skipped.
+- **Every case once, on fa524bc: 76 of 82.** Each failure run twice on its own: `middle_recuts`, `ov_page`,
+  `ri_declines_public`, `ri_no_gh_inbox` and `vo_bridging_line` passed 2 of 2: variance.
+  `ri_inbox_down_email_fallback` passed 1 of 2: the failed run refused to send the case's saved draft, which said
+  things the user never told it ("It opened fine last week", "the Claude desktop app"; the user only said the
+  link opens an empty page since this morning). The skill drafts "from what the user said and what you can read",
+  the Claude app "not known" when it can't tell, so the agent was right and the fixture wrong: `draft.md` now
+  holds only what the user said, and its history is rebuilt. The histories of `ri_declines_public`,
+  `ri_enhancement` and `ri_no_gh_inbox` held the skill's text from before its 23 November change (the only
+  difference) and are rebuilt too. Every `ri_*` case 4 times after: 24 of 24.
+- **Open, the eval harness:** in both full runs of 4 December (not before), three or four `ri_*` cases found the
+  fake inbox refused within seconds (403, "blocked the connection") and gave the email fallback. Alone, also four
+  at once, they pass (24 of 24 above, and every full run before). Nothing in the harness changed in git; not
+  traced yet (the full runs kept no sandboxes).
 
 ## `ov_no_replicate`, fixed (2026-12-04)
 
